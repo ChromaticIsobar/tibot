@@ -11,9 +11,9 @@ Status:
 
 ## Automated baseline
 
-- [x] `uv run pytest -q` (131 tests passing at the last audit)
+- [ ] `uv run pytest -q` (136 passed at the last audit; rerun after the latest preview regression test)
 - [x] `uv run ruff check src tests`
-- [x] `uv run mypy src`
+- [ ] `uv run mypy src` (currently reports existing Telegram `Bot | None` typing errors)
 - [x] `uv lock --check`
 - [x] 3-, 4-, 5-, and 6-player geometry, composition, reproducibility, and rendering tests
 - [x] Classic persistence, restart/resume, stale revisions, undo, reroll, and board-only tests
@@ -78,13 +78,15 @@ Notes:
 - [x] Run 4-player manual pairing (automated pairing test).
 - [x] Run 6-player random pairing (automated pairing matrix).
 - [x] Run 6-player manual pairing (automated pairing test).
-- [x] Name a team before pairing, during pairing, and after pairing (automated naming tests).
+- [x] Reject team naming before pairs exist; name a team during pairing or drafting only after
+      its two members are assigned (automated naming tests).
 - [x] Verify unnamed teams display `UserA & UserB` without repeating the member list (automated recap test).
 - [x] Verify named teams display `Team Name: UserA & UserB` without quotation marks in the recap (automated recap test).
 - [x] Have a team member and a non-member press a pair action; verify the four accountability-message variants (automated log test).
 - [x] Confirm anyone may press pairing controls; membership changes only the wording (automated joined-player control test).
 - [x] Confirm draft order is hidden until a seating mode is selected (automated recap test).
-- [x] Verify an 8-player roster is rejected early with the clear unsupported-generation message (automated service test).
+- [x] Verify an 8-player roster is rejected early with the clear unsupported-generation message;
+      pairing does not begin until 8-player geometry exists (automated service test).
 
 Notes:
 
@@ -200,24 +202,33 @@ verified.
       confirm the recap uses `The Alliance: Alice Example & Bob Example` without quotation marks.
 - [ ] **7.4.2** Test **Random pairs** once and **Manual pairs** once. Confirm duplicate members and
       duplicate team names are rejected, and that joined users and chat administrators can press
-      pairing controls. Check the two team-accountability message criteria: membership and name.
-- [ ] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order
-      and faction, slice, and seat choices. This covers the unconstrained individual draft path.
+      pairing and pair-draft controls. Check all four accountability forms: team membership and
+      team name each change the wording independently.
+- [ ] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order,
+      faction, slice, and seat choices, then press **Start** and verify seat 1 is Speaker.
+      This covers the unconstrained individual draft path.
 - [ ] **7.4.4** Run a 4-player **opposite-seating slices** draft. Confirm pair turns, opposite-seat
-      choices, two factions, slice choices, faction/slice mappings, and pair-level undo.
+      choices, two factions, slice choices, faction/slice mappings, pair-level undo, and **Start**.
+      Confirm faction links remain clickable but the accountability log does not preview the wiki.
 - [ ] **7.4.5** Run a 4-player **adjacent-seating slices** draft. Try an invalid first seat, an
       invalid second seat, and a choice that makes the remaining matching impossible; each must be
-      rejected. Complete the draft and verify the final team recap and randomized Speaker.
+      rejected. Complete the mapping, press **Start**, and verify the final team recap and
+      seat-1 Speaker.
 - [ ] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
-      behavior and six-player alliance pairing at the larger supported roster size.
+      behavior, six-player alliance pairing, **Start**, and randomized Speaker at the larger
+      supported roster size.
 - [ ] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
       matching, faction-to-seat mapping, restart/resume during pairing or drafting, and randomized
       Speaker. This covers the larger geometry and pair-level whole-board path.
+- [ ] **7.4.8** Run one targeted 6-player **opposite-seating whole-board** smoke test. Verify the
+      available opposite pairs are `1 & 4`, `2 & 5`, and `3 & 6`, then complete the draft through
+      **Start**. Do not repeat the full matrix.
 
-The reduced matrix deliberately skips 4-player whole-board Alliance, 6-player slices, and
-6-player opposite seating: their generator, component choices, or mapping rules are covered by
-the corresponding 4-player slice and 6-player whole-board runs above. Repeat those combinations
-only when an exhaustive release rehearsal is desired.
+The reduced matrix deliberately skips 4-player whole-board Alliance and 6-player slices: their
+generator, component choices, or mapping rules are covered by the corresponding 4-player slice
+and 6-player whole-board runs above. The targeted 6-player opposite smoke test remains because
+its seat pairs differ from the 4-player geometry. Repeat skipped combinations only when an
+exhaustive release rehearsal is desired.
 
 ### 7.5 Commands, stale controls, and recovery
 
@@ -229,15 +240,18 @@ only when an exhaustive release rehearsal is desired.
 3. Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
    slice, and seat. Confirm dependent choices are rewound in order.
 4. As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
-   one draft pick, **Undo last choice**, and **Start**. Confirm each succeeds; repeat as a normal
-   non-joined member and confirm each control is rejected.
-5. Press an old inline button after another action and press the same current button twice. Confirm
-   stale and duplicate presses are rejected and only one choice is recorded.
+   one classic draft pick, one Alliance pair action, **Undo last choice**, and **Start**. Confirm
+   each succeeds; repeat as a normal non-joined member and confirm each control is rejected.
+5. Press an old inline button after another action and press the same current button twice, once in
+   a classic draft and once in an Alliance draft. Confirm stale and duplicate presses are rejected
+   and only one choice is recorded.
 6. Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state.
 7. Try an 8-player Alliance roster and confirm the bot reports unsupported 8-player geometry
    instead of attempting generation.
+8. Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
+   assignments reset while the previous result remains available through `/result`.
 
 ### 7.6 Deployment smoke test
 
@@ -252,5 +266,6 @@ Notes:
 
 ## Open decisions
 
-- 8-player Alliance mode intentionally remains an early rejection until 8-player geometry exists.
+- 8-player Alliance mode intentionally remains an early rejection until 8-player geometry exists;
+  pairing is not currently exposed independently of generation.
 - Constrained Alliance drafting currently advances one component pick per snake turn, producing the endpoint-repeating sequence above.
