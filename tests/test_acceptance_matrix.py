@@ -255,3 +255,30 @@ async def test_active_draft_resumes_after_repository_restart(tmp_path: Path) -> 
     updated = await resumed_service.pick(resumed, PickKind.FACTION, option, resumed.created_by)
     assert updated.revision > resumed.revision
     await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_roster_commands_select_active_players_and_apply_generation_overrides(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "command-controls.db")
+    game = await _roster(service, 3, GameMode.MILTY)
+    player_ids = {player.id for player in game.players}
+
+    random_player = service.generator.random_order(
+        [int(player_id) for player_id in player_ids if player_id is not None],
+        seed=50_003,
+    )
+    assert random_player.order[0] in player_ids
+
+    generated = await service.generate(
+        game,
+        seed=50_004,
+        faction_count=7,
+        slice_count=5,
+    )
+    assert generated.setup is not None
+    assert generated.setup.seed == 50_004
+    assert len(generated.setup.factions) == 7
+    assert len(generated.setup.slices) == 5
+    await repository.close()
