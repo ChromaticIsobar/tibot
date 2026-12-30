@@ -226,9 +226,9 @@ verified.
 - [ ] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
       matching, faction-to-seat mapping, restart/resume during pairing or drafting, and randomized
       Speaker. This covers the larger geometry and pair-level whole-board path.
-- [ ] **7.4.8** Run one targeted 6-player **opposite-seating whole-board** smoke test. Verify the
+- [x] **7.4.8** Run one targeted 6-player **opposite-seating whole-board** smoke test. Verify the
       available opposite pairs are `1 & 4`, `2 & 5`, and `3 & 6`, then complete the draft through
-      **Start**. Do not repeat the full matrix.
+      **Start**. Do not repeat the full matrix. Passed in the secondary Telegram test chat.
 
 The reduced matrix deliberately skips 4-player whole-board Alliance and 6-player slices: their
 generator, component choices, or mapping rules are covered by the corresponding 4-player slice
