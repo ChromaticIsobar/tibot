@@ -11,7 +11,7 @@ Status:
 
 ## Automated baseline
 
-- [x] `uv run pytest -q` (89 tests passing at the last audit)
+- [x] `uv run pytest -q` (114 tests passing at the last audit)
 - [x] `uv run ruff check src tests`
 - [x] `uv run mypy src`
 - [x] `uv lock --check`
