@@ -119,6 +119,7 @@ Notes:
       when no setup is current (automated persistence coverage).
 - [x] `/choice` ignores empty lines and selects from the remaining non-empty lines (automated parser/domain tests).
 - [x] `/die N` returns a value from 1 through N and rejects invalid N values (automated domain validation test).
+- [x] `/roll N[dM] [TH]` rolls independent dice, defaults to d10, and reports the threshold count (automated parser/domain tests).
 - [x] `/generate SEED factions=N slices=N` works during the roster phase (automated parser and service workflow tests).
 - [x] Automated coverage parses `/generate` seed and pool overrides and exposes Advanced controls.
 - [x] `/alliancename`, `/removeplayer`, and `/claim` reject malformed or ambiguous input clearly (automated service validation test).

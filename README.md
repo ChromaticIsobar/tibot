@@ -227,6 +227,15 @@ Postpone
 Use `/die N` to roll a uniformly distributed integer from 1 through `N`, inclusive. Like the other
 randomizers, the response includes its seed.
 
+Use `/roll N[dM] [TH]` to roll `N` independent dice. `M` is the number of sides; omit `dM` to
+use d10. When `TH` is supplied, the response also reports how many results are greater than or
+equal to that threshold:
+
+```text
+/roll 4d6 5
+/roll 3
+```
+
 Use the **Start new setup** button or `/setup new` to open a replacement mode chooser while a roster
 or draft is active. The current setup remains resumable until a replacement mode is selected; then
 it is archived atomically, and any older in-flight generation result is rejected as stale.
