@@ -240,10 +240,8 @@ def alliance_draft_keyboard(
                 label = f"Seats {value.replace('-', ' and ')}"
             elif step in {"seat1", "seat2"}:
                 label = f"Seat {value}"
-            elif step == "faction_map":
-                label = "Faction order" if value == "same" else "Swap factions"
-            elif step == "slice_map":
-                label = "Slice order" if value == "same" else "Swap slices"
+            elif step in {"faction_map", "slice_map"}:
+                label = _alliance_mapping_label(game, step, value)
             builder.button(
                 text=label,
                 callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
@@ -251,6 +249,31 @@ def alliance_draft_keyboard(
     builder.button(text="Start new setup", callback_data=_callback(game, "new_setup", "_"))
     builder.adjust(1)
     return builder.as_markup()
+
+
+def _alliance_mapping_label(game: Game, step: str, value: str) -> str:
+    if game.alliance is None or not game.alliance.turns:
+        return value
+    turn = game.alliance.turns[game.alliance.turn_index]
+    pair_id = str(turn["pair_id"])
+    values = game.alliance.draft_values.get(pair_id, {})
+    if "seat_pair" in values:
+        seats = [int(item) for item in str(values["seat_pair"]).split("-")]
+    else:
+        seats = [int(str(values[key])) for key in ("seat1", "seat2")]
+    if step == "faction_map":
+        assignments = [str(values["faction1"]), str(values["faction2"])]
+    else:
+        assignments = [
+            f"Slice {values['slice1']}",
+            f"Slice {values['slice2']}",
+        ]
+    if value == "swap":
+        assignments.reverse()
+    return " / ".join(
+        f"Seat {seat}: {assignment}"
+        for seat, assignment in zip(seats, assignments, strict=True)
+    )
 
 
 def draft_keyboard(

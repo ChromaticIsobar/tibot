@@ -27,6 +27,7 @@ from tibot.telegram.handlers import (
     _undo_arguments,
 )
 from tibot.telegram.views import (
+    alliance_draft_keyboard,
     draft_confirmation_keyboard,
     draft_keyboard,
     game_text,
@@ -219,6 +220,32 @@ def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
     text = game_text(game)
     assert "Seats: 1 &amp; 2" in text
     assert "The Xxcha Kingdom" in text
+
+
+def test_alliance_mapping_buttons_show_concrete_assignments() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "faction_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    labels = [
+        button.text
+        for row in alliance_draft_keyboard(game, {"faction_map": ["same", "swap"]}).inline_keyboard
+        for button in row
+    ]
+    assert labels[:2] == [
+        "Seat 2: The Xxcha Kingdom / Seat 5: The Winnu",
+        "Seat 2: The Winnu / Seat 5: The Xxcha Kingdom",
+    ]
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'
