@@ -432,7 +432,9 @@ def _joined(game: Game, user_id: int) -> bool:
     return any(player.telegram_user_id == user_id for player in game.players)
 
 
-async def _chat_admin(bot: Bot, chat_id: int, user_id: int) -> bool:
+async def _chat_admin(bot: Bot | None, chat_id: int, user_id: int) -> bool:
+    if bot is None:
+        return False
     try:
         member = await bot.get_chat_member(chat_id, user_id)
     except TelegramAPIError:
@@ -440,7 +442,7 @@ async def _chat_admin(bot: Bot, chat_id: int, user_id: int) -> bool:
     return member.status in {"administrator", "creator"}
 
 
-async def _can_control(game: Game, bot: Bot, chat_id: int, user_id: int) -> bool:
+async def _can_control(game: Game, bot: Bot | None, chat_id: int, user_id: int) -> bool:
     return _joined(game, user_id) or await _chat_admin(bot, chat_id, user_id)
 
 
