@@ -30,6 +30,12 @@ from tibot.telegram.views import (
 
 logger = logging.getLogger(__name__)
 
+# Telegram commands do not carry the message containing the current controls.
+# Keep the latest control message per chat so command-driven transitions can
+# remove it before posting their next recap. This is intentionally UI-only;
+# authoritative game state remains in SQLite.
+_CONTROL_MESSAGES: dict[int, Message] = {}
+
 
 def create_router(service: GameService) -> Router:
     router = Router(name="tibot")
@@ -452,12 +458,13 @@ async def _apply_setup_action(
 async def _send_game(message: Message, game: Game, service: GameService) -> None:
     await _send_board(message, game, service)
     draft_player, markup = await _screen(game, service)
-    await message.answer(
+    control = await message.answer(
         game_text(game, draft_player),
         parse_mode="HTML",
         reply_markup=markup,
         link_preview_options=_recap_link_preview(game),
     )
+    _remember_control(message.chat.id, control)
 
 
 async def _edit_game(
@@ -473,12 +480,13 @@ async def _edit_game(
     draft_player, markup = await _screen(game, service, advanced=advanced)
     if publish_board or game.status is GameStatus.COMPLETE:
         await _send_board(query.message, game, service)
-    await query.message.answer(
+    control = await query.message.answer(
         game_text(game, draft_player),
         parse_mode="HTML",
         reply_markup=markup,
         link_preview_options=_recap_link_preview(game),
     )
+    _remember_control(query.message.chat.id, control)
 
 
 def _recap_link_preview(game: Game) -> LinkPreviewOptions | None:
@@ -673,6 +681,7 @@ async def _run_message(  # type: ignore[no-untyped-def]
     empty_game: Game | None = None,
 ) -> None:
     try:
+        await _dismiss_last_control(message.chat.id)
         if empty_game is not None:
             await _send_empty_board(message, empty_game, service)
         game = await operation
@@ -681,6 +690,9 @@ async def _run_message(  # type: ignore[no-untyped-def]
         await _send_game(message, game, service)
     except (ValueError, ConflictError) as exc:
         await message.answer(html.escape(str(exc)))
+        current = await service.repository.get_active(message.chat.id)
+        if current is not None:
+            await _send_game(message, current, service)
 
 
 def _joined(game: Game, user_id: int) -> bool:
@@ -739,10 +751,29 @@ def _undo_arguments(arguments: str | None) -> tuple[str, PickKind]:
 
 async def _replace_with_mode_picker(message: Message) -> None:
     await _dismiss_control(message)
-    await message.answer("Choose a new setup mode:", reply_markup=mode_keyboard())
+    control = await message.answer("Choose a new setup mode:", reply_markup=mode_keyboard())
+    _remember_control(message.chat.id, control)
+
+
+def _remember_control(chat_id: int, message: Message | None) -> None:
+    if isinstance(message, Message):
+        _CONTROL_MESSAGES[chat_id] = message
+
+
+def _forget_control(message: Message) -> None:
+    current = _CONTROL_MESSAGES.get(message.chat.id)
+    if current is not None and current.message_id == message.message_id:
+        _CONTROL_MESSAGES.pop(message.chat.id, None)
+
+
+async def _dismiss_last_control(chat_id: int) -> None:
+    message = _CONTROL_MESSAGES.pop(chat_id, None)
+    if message is not None:
+        await _dismiss_control(message)
 
 
 async def _dismiss_control(message: Message) -> None:
+    _forget_control(message)
     try:
         await message.delete()
     except TelegramBadRequest:
