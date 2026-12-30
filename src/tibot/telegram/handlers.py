@@ -45,7 +45,7 @@ from tibot.telegram.views import mode_keyboard, seed_line
 logger = logging.getLogger(__name__)
 
 HELP_TEXT = (
-    "<b>TIBot</b> prepares 3-8 player Twilight Imperium games.\n\n"
+    "<b>TIBot</b> prepares 3-6 player Twilight Imperium games.\n\n"
     "/setup - create or resume a setup\n"
     "/addplayer NAME - add a handle or placeholder\n"
     "/alliancename TEAM | USER TEAM | USER_A USER_B TEAM - name an assigned team\n"

@@ -15,6 +15,7 @@ from tibot.domain.models import (
     GameStatus,
     Player,
 )
+from tibot.domain.rules import MAX_PLAYERS, alliance_player_count_is_eligible
 
 if TYPE_CHECKING:
     from tibot.domain.generation import SetupGenerator
@@ -38,10 +39,10 @@ class AlliancePairingMixin:
     ) -> Game:
         self._require_controller(game, None)
         count = len(game.players)
-        if count not in (4, 6, 8):
-            raise ValueError("Alliance mode requires 4, 6, or 8 players")
-        if count > 6:
-            raise ValueError("8-player generation is not available yet")
+        if count > MAX_PLAYERS:
+            raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
+        if not alliance_player_count_is_eligible(count):
+            raise ValueError("Alliance mode requires an even roster of at least 4 players")
         if game.mode is GameMode.MILTY:
             setup = await asyncio.to_thread(
                 self.generator.milty,

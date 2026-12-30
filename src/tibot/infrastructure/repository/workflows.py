@@ -18,6 +18,7 @@ from tibot.domain.models import (
     PickKind,
     Player,
 )
+from tibot.domain.rules import MAX_PLAYERS
 
 from .common import SQL, ConflictError
 
@@ -54,8 +55,8 @@ class RepositoryWorkflowMixin:
             )
             count_row = await count_cursor.fetchone()
             assert count_row is not None
-            if int(count_row["count"]) >= 8:
-                raise ValueError("A game can have at most 8 players")
+            if int(count_row["count"]) >= MAX_PLAYERS:
+                raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
             try:
                 inserted = await self.connection.execute(
                     SQL["add_player"],

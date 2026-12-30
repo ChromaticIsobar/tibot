@@ -69,6 +69,19 @@ def test_mode_keyboard_offers_both_workflows() -> None:
     assert labels == ["Slices", "Whole board"]
 
 
+def test_roster_recap_uses_six_player_cap_and_alliance_even_rule() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    game.players = [Player(index, f"Player {index}") for index in range(1, 5)]
+    text = game_text(game)
+    assert "Players (4/6):" in text
+    labels = [
+        button.text
+        for row in roster_keyboard(game).inline_keyboard
+        for button in row
+    ]
+    assert "Alliance mode" in labels
+
+
 def test_whole_board_roster_offers_board_only_mode() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
     labels = [

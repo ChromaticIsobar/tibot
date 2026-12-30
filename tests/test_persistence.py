@@ -326,12 +326,26 @@ async def test_alliance_team_names_are_unique_after_pairing(tmp_path: Path) -> N
 
 
 @pytest.mark.asyncio
-async def test_eight_player_alliance_reports_unsupported_generation(tmp_path: Path) -> None:
-    repository, service = await _service(tmp_path / "eight.db")
+async def test_roster_cap_is_six_players(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "player-cap.db")
     game = await service.begin(-702, 1, "One", "one", GameMode.WHOLE_BOARD)
-    for index in range(2, 9):
+    for index in range(2, 7):
         game = await service.add_placeholder(game, f"Player {index}")
-    with pytest.raises(ValueError, match="8-player generation"):
+    with pytest.raises(ValueError, match="at most 6 players"):
+        await service.add_placeholder(game, "Player 7")
+    await repository.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", (2, 3, 5))
+async def test_alliance_requires_even_roster_larger_than_two(
+    tmp_path: Path, count: int
+) -> None:
+    repository, service = await _service(tmp_path / f"alliance-ineligible-{count}.db")
+    game = await service.begin(-703 - count, 1, "One", "one", GameMode.WHOLE_BOARD)
+    for index in range(2, count + 1):
+        game = await service.add_placeholder(game, f"Player {index}")
+    with pytest.raises(ValueError, match="even roster of at least 4"):
         await service.begin_alliance(game)
     await repository.close()
 

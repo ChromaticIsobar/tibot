@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from tibot.domain.models import AllianceSeating, Game, GameMode, GameStatus, PickKind, Player
+from tibot.domain.rules import MAX_PLAYERS, alliance_player_count_is_eligible
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 
@@ -29,7 +30,7 @@ def mode_keyboard() -> InlineKeyboardMarkup:
 def game_text(game: Game, draft_player: Player | None = None) -> str:
     title = "Slices" if game.mode is GameMode.MILTY else "Whole board"
     lines = [f"<b>{title}</b>", f"Status: {game.status.value.replace('_', ' ').title()}", ""]
-    lines.append(f"Players ({len(game.players)}/8):")
+    lines.append(f"Players ({len(game.players)}/{MAX_PLAYERS}):")
     for index, player in enumerate(game.players, start=1):
         marker = " (placeholder)" if player.is_placeholder else ""
         picks = ""
@@ -199,7 +200,7 @@ def roster_keyboard(game: Game, advanced: bool = False) -> InlineKeyboardMarkup:
             ],
             [_button(game, "Classic singles mode", "generate")],
         ]
-    if len(game.players) in (4, 6, 8):
+    if alliance_player_count_is_eligible(len(game.players)):
         rows.append([_button(game, "Alliance mode", "alliance_begin")])
     if game.mode is GameMode.WHOLE_BOARD:
         rows.append([_button(game, "Board only (Twilight's Fall)", "board_only")])

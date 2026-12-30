@@ -17,6 +17,7 @@ from tibot.domain.models import (
     PickKind,
 )
 from tibot.domain.rendering import BoardRenderer
+from tibot.domain.rules import MAX_PLAYERS
 from tibot.infrastructure.database import GameRepository
 
 
@@ -93,8 +94,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         slice_count: int | None = None,
     ) -> Game:
         self._require_controller(game, None)
-        if len(game.players) > 6:
-            raise ValueError("8-player generation is not available yet")
+        if len(game.players) > MAX_PLAYERS:
+            raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
         if any(player.id is None for player in game.players):
             raise RuntimeError("Persisted players must have IDs")
         ids = [player.id for player in game.players if player.id is not None]
@@ -117,8 +118,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
     async def generate_board_only(self, game: Game, seed: int | None = None) -> Game:
         if game.mode is not GameMode.WHOLE_BOARD:
             raise ValueError("Board-only generation requires whole-board mode")
-        if len(game.players) > 6:
-            raise ValueError("8-player generation is not available yet")
+        if len(game.players) > MAX_PLAYERS:
+            raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
         ids = [player.id for player in game.players if player.id is not None]
         setup = await asyncio.to_thread(self.generator.whole_board, ids, seed)
         setup.factions = []
