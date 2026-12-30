@@ -141,8 +141,9 @@ client rendering, or the deployed service.
    database or invite the production bot to this chat.
 2. Send `/version` and `/help`. Confirm the expected version and the commands currently exposed.
 3. Send `/setup new`, choose **Slices**, and use the roster controls to remove any leftover
-   players. Add the test users through **Join** or **Manual player**. Record the seed shown by
-   each run so failures can be reproduced.
+   players. Add the test users through **Join** or **Manual player**. Confirm that **Join** and
+   **Leave** each leave a message trace in the chat, while `/addplayer` remains visible as the
+   command message. Record the seed shown by each run so failures can be reproduced.
 
 ### 7.2 Classic slices
 

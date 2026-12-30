@@ -114,6 +114,12 @@ def test_seed_line_hides_the_complete_line() -> None:
 
 def test_setup_choice_logs_keep_a_choice_history() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    assert _setup_choice_log("join", "", game, "Alice", 0) == (
+        "<b>Alice</b> joined the setup."
+    )
+    assert _setup_choice_log("leave", "", game, "Alice", 0) == (
+        "<b>Alice</b> left the setup."
+    )
     assert _setup_choice_log("generate", "_", game, "Alice", 0) == (
         "<b>Alice</b> chose classic singles mode."
     )

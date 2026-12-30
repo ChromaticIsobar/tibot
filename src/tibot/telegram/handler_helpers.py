@@ -40,6 +40,10 @@ def _setup_choice_log(
     if action == "new":
         mode = "slices" if value == GameMode.MILTY.value else "whole board"
         return f"{actor} chose {mode} setup mode."
+    if action == "join":
+        return f"{actor} joined the setup."
+    if action == "leave":
+        return f"{actor} left the setup."
     if action == "generate" and game.status is GameStatus.DRAFTING:
         return f"{actor} chose classic singles mode."
     if action == "alliance_begin":
