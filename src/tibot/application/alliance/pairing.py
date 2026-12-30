@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 from random import Random
+from typing import TYPE_CHECKING
 
 from tibot.domain.models import (
     AlliancePair,
@@ -15,8 +16,19 @@ from tibot.domain.models import (
     Player,
 )
 
+if TYPE_CHECKING:
+    from tibot.domain.generation import SetupGenerator
+    from tibot.infrastructure.database import GameRepository
+
 
 class AlliancePairingMixin:
+    if TYPE_CHECKING:
+        generator: SetupGenerator
+        repository: GameRepository
+
+        @staticmethod
+        def _require_controller(game: Game, user_id: int | None) -> None: ...
+
     async def begin_alliance(
         self,
         game: Game,

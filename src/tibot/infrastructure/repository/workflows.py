@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from asyncio import Lock
+from typing import TYPE_CHECKING
 
 import aiosqlite
 
@@ -19,8 +21,20 @@ from tibot.domain.models import (
 
 from .common import SQL, ConflictError
 
+if TYPE_CHECKING:
+    from aiosqlite import Connection
+
 
 class RepositoryWorkflowMixin:
+    if TYPE_CHECKING:
+        _lock: Lock
+        _connection: Connection | None
+
+        @property
+        def connection(self) -> Connection: ...
+
+        async def get_game(self, game_id: int) -> Game | None: ...
+
     async def add_player(
         self,
         game_id: int,
