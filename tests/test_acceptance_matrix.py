@@ -6,7 +6,14 @@ import pytest
 
 from tibot.application import GameService
 from tibot.domain import ContentCatalog, SetupGenerator
-from tibot.domain.models import BoardRole, Game, GameMode, GameStatus, PickKind
+from tibot.domain.models import (
+    AllianceSeating,
+    BoardRole,
+    Game,
+    GameMode,
+    GameStatus,
+    PickKind,
+)
 from tibot.domain.rendering import BoardRenderer
 from tibot.infrastructure.database import GameRepository
 
@@ -80,4 +87,76 @@ async def test_classic_workflow_matrix_completes_and_applies_speaker_rule(
         tile.role is BoardRole.HOME_SYSTEM for tile in completed.setup.board.tiles
     ) == count
     assert await service.render_result(completed)
+    await repository.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", (GameMode.MILTY, GameMode.WHOLE_BOARD))
+@pytest.mark.parametrize("count", (4, 6))
+async def test_alliance_free_seating_completes_for_supported_counts_and_modes(
+    tmp_path: Path, mode: GameMode, count: int
+) -> None:
+    repository, service = await _service(tmp_path / f"alliance-free-{mode.value}-{count}.db")
+    game = await _roster(service, count, mode)
+    game = await service.begin_alliance(game, seed=20_000 + count)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, AllianceSeating.FREE)
+
+    while True:
+        draft = await repository.get_draft(game.id)
+        if draft.complete:
+            break
+        player = next(item for item in game.players if item.id == draft.current_player_id)
+        kinds = [PickKind.FACTION, PickKind.SEAT]
+        if mode is GameMode.MILTY:
+            kinds.insert(1, PickKind.SLICE)
+        kind = next(
+            candidate
+            for candidate in kinds
+            if {
+                PickKind.FACTION: player.faction,
+                PickKind.SLICE: player.slice_id,
+                PickKind.SEAT: player.seat,
+            }[candidate]
+            is None
+        )
+        option = (await repository.available_options(game.id, kind))[0]
+        game = await service.pick(game, kind, option, game.created_by)
+
+    completed = await service.confirm_start(game, game.created_by)
+    assert completed.alliance is not None
+    assert completed.alliance.seating is AllianceSeating.FREE
+    assert completed.status is GameStatus.COMPLETE
+    assert completed.setup is not None and completed.setup.speaker_seed is not None
+    assert completed.setup.speaker_player_id in {
+        player.id for player in completed.players
+    }
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_alliance_manual_pairing_supports_six_players_and_names_pair_afterward(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "alliance-manual-six.db")
+    game = await _roster(service, 6, GameMode.WHOLE_BOARD)
+    game = await service.begin_alliance(game, seed=20_006)
+    game = await service.choose_alliance_method(game, "manual")
+    players = {player.display_name: player.id for player in game.players}
+    for first, second in (
+        ("Player 1", "Player 2"),
+        ("Player 3", "Player 4"),
+        ("Player 5", "Player 6"),
+    ):
+        first_id = players[first]
+        second_id = players[second]
+        assert first_id is not None and second_id is not None
+        game = await service.choose_alliance_member(game, first_id)
+        game = await service.choose_alliance_member(game, second_id)
+
+    game = await service.name_alliance(game, "Player 3", "Player 4", "The Middle Team")
+    assert game.alliance is not None
+    named = next(pair for pair in game.alliance.pairs if pair.name == "The Middle Team")
+    assert named.player_ids == (players["Player 3"], players["Player 4"])
+    assert game.alliance.stage == "seating"
     await repository.close()

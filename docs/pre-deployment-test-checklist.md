@@ -19,6 +19,8 @@ Status:
 - [x] Classic persistence, restart/resume, stale revisions, undo, reroll, and board-only tests
 - [x] Classic slice and whole-board completion matrix for 3, 4, 5, and 6 players
 - [x] Alliance random/manual pairing, opposite/adjacent draft, mapping, naming, and persistence tests
+- [x] Alliance free-seating completion coverage for 4 and 6 players in slices and whole-board modes
+- [x] Six-player manual pairing and post-pair team naming coverage
 - [x] Telegram view tests for faction links, spoilers, recap text, keyboards, and choice logs
 - [ ] Docker image build and in-container smoke test (requires a running Docker engine)
 
@@ -67,6 +69,8 @@ Notes:
 
 ## 4. Alliance pairing
 
+- [x] Automated random/free pairing coverage exists for 4 and 6 players.
+- [x] Automated six-player manual pairing and post-pair naming coverage exists.
 - [ ] Run 4-player random pairing.
 - [ ] Run 4-player manual pairing.
 - [ ] Run 6-player random pairing.
@@ -83,6 +87,7 @@ Notes:
 
 ## 5. Alliance drafts
 
+- [x] Automated free-seating completion coverage exists for 4 and 6 players in both modes.
 - [ ] Run 4-player free seating in slices mode.
 - [ ] Run 4-player free seating in whole-board mode.
 - [ ] Run 4-player opposite seating in slices mode.
