@@ -179,13 +179,15 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
       empty numbered board is posted first, the anonymous board and faction pool are visible,
       recap links do not preview, and the randomized Speaker is shown with a spoiler-hidden seed.
 - [ ] **7.3.2** Repeat the whole-board draft with 4, 5, and 6 players.
-- [ ] **7.3.3** Start a **Board only (Twilight's Fall)** setup and confirm that it publishes the
-      board without faction or seating controls. Run `/board 12345` and verify reproducibility.
+- [x] **7.3.3a** Run a 5-player **Board only (Twilight's Fall)** setup and confirm that it
+      publishes the board without faction or seating controls.
+- [ ] **7.3.3b** Repeat **Board only (Twilight's Fall)** for the other supported player counts.
+      Run `/board 12345` and verify reproducibility.
 - [ ] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
 
 Note: The 3-player whole-board walkthrough passed in the secondary Telegram test chat.
 The 5-player **Board only (Twilight's Fall)** button initially failed to publish its image; the
-callback was fixed, and the live retest remains pending under 7.3.3.
+callback was fixed and the live retest passed. Other board-only player counts remain pending.
 
 ### 7.4 Alliance mode
 
