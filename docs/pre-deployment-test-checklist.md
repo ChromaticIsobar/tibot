@@ -200,14 +200,15 @@ verified.
       `/alliancename @alice "The Alliance"`; confirm unknown members and members of different
       teams are rejected, and the recap uses `The Alliance: Alice Example & Bob Example` without
       quotation marks. Passed in the secondary Telegram test chat.
-- [ ] **7.4.1b** Attempt team naming before pairs are assigned and confirm it is rejected without
-      changing the setup.
+- [x] **7.4.1b** Attempt team naming before pairs are assigned and confirm it is rejected without
+      changing the setup. Passed in the secondary Telegram test chat.
 - [x] **7.4.2a** Run both **Random pairs** and **Manual pairs** with a 4-player whole-board roster.
       Both pairing paths completed successfully in the secondary Telegram test chat.
 - [x] **7.4.2b** Confirm duplicate team names are rejected. The four accountability forms are
       covered automatically by the Telegram view tests; no separate manual repetition is needed.
-- [ ] **7.4.2c** Confirm duplicate members are rejected, and that joined users and chat
-      administrators can press pairing and pair-draft controls.
+- [x] **7.4.2c** Confirm duplicate members are rejected, and that joined users and chat
+      administrators can press pairing and pair-draft controls. Passed in the secondary Telegram
+      test chat.
 - [x] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order,
       faction, slice, and seat choices, then press **Start** and verify seat 1 is Speaker.
       This covers the unconstrained individual draft path. Passed in the secondary Telegram test
