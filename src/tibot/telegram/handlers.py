@@ -419,15 +419,27 @@ def create_router(service: GameService) -> Router:
                     service,
                     allow_unjoined=is_admin,
                 )
+            alliance_pairing_complete = (
+                callback_data.action in {"alliance_method", "alliance_member"}
+                and game.alliance is not None
+                and game.alliance.stage == "seating"
+            )
             publish_board = callback_data.action in {
-                "generate", "board_only", "reroll", "alliance_begin"
-            }
+                "generate", "board_only", "reroll"
+            } or alliance_pairing_complete
             if callback_data.action == "undo_last" and isinstance(query.message, Message):
                 await query.message.answer("The last draft choice was undone.")
             if callback_data.action == "undo_last":
                 publish_board = True
             if (
-                callback_data.action in {"generate", "alliance_begin"}
+                callback_data.action == "generate"
+                and game.setup is not None
+                and game.setup.slices
+                and isinstance(query.message, Message)
+            ):
+                await _send_slices(query.message, game, service)
+            if (
+                alliance_pairing_complete
                 and game.setup is not None
                 and game.setup.slices
                 and isinstance(query.message, Message)

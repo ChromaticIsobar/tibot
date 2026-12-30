@@ -136,7 +136,12 @@ async def _send_game(
     *,
     publish_board: bool = True,
 ) -> None:
-    if publish_board:
+    pairing_incomplete = (
+        game.status is GameStatus.PAIRING
+        and game.alliance is not None
+        and game.alliance.stage in {"method", "pairing"}
+    )
+    if publish_board and not pairing_incomplete:
         await _send_board(message, game, service)
     draft_player, markup = await _screen(game, service)
     control = await message.answer(
