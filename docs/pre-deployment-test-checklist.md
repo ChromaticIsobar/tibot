@@ -180,7 +180,8 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
       recap links do not preview, and the randomized Speaker is shown with a spoiler-hidden seed.
 - [ ] **7.3.2** Repeat the whole-board draft with 4, 5, and 6 players.
 - [x] **7.3.3a** Run a 5-player **Board only (Twilight's Fall)** setup and confirm that it
-      publishes the board without faction or seating controls.
+      publishes the board without faction or seating controls. Repeating a fixed seed reproduces
+      the same board.
 - [ ] **7.3.3b** Repeat **Board only (Twilight's Fall)** for the other supported player counts.
       Run `/board 12345` and verify reproducibility.
 - [ ] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
