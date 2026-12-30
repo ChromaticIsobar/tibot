@@ -248,9 +248,11 @@ players choose a faction, slice, and seat in any order; seat 1 becomes Speaker. 
 publish the anonymous board first, then use two passes for faction and seat choices before choosing
 Speaker randomly and publishing the finalized faction homes.
 
-Generated slice choices are published as images. During a draft, the bot publishes a refreshed
-board as soon as a player claims a seat, showing their name on its home placeholder. Later faction
-and slice picks refresh that placement with the newly known content. Each successful choice also
+Generated slice choices are published as images. Slice setups also publish a board preview with
+`SLICE N` placeholders in every unassigned seat region, so the player-count-specific geometry is
+visible before anyone picks a slice. During a draft, the bot publishes a refreshed board as soon
+as a player claims a seat, showing their name on its home placeholder. Later faction and slice
+picks replace the relevant placeholders with the newly known content. Each successful choice also
 remains in the chat as a lightweight accountability log. Board scores and generator warnings are
 hidden behind Telegram spoiler formatting until opened. Seed lines are likewise hidden in full in
 setup recaps and standalone randomizer results.
