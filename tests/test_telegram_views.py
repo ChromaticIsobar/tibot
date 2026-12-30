@@ -15,6 +15,7 @@ from tibot.domain.models import (
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
+    _alliance_pick_log_text,
     _choice_lines,
     _pick_log_text,
     _recap_link_preview,
@@ -113,6 +114,34 @@ def test_pick_log_distinguishes_own_and_proxy_picks() -> None:
     )
 
 
+def test_alliance_pick_log_uses_team_membership_and_name() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Alice", telegram_user_id=10),
+        Player(2, "UserB", telegram_user_id=20),
+        Player(3, "UserC", telegram_user_id=30),
+        Player(4, "UserD", telegram_user_id=40),
+    ]
+    from tibot.domain.models import AlliancePair, AllianceState
+
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2)), AlliancePair(2, (3, 4), "The Alliance")]
+    )
+
+    assert "Alice</b> chose opposite seats for their team" in _alliance_pick_log_text(
+        game, 1, "seat_pair", "1-4", "Alice", 10
+    )
+    assert 'UserC</b> of "The Alliance" chose opposite seats' in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "UserC", 30
+    )
+    game.alliance.pairs[1].name = None
+    assert "Alice</b> chose opposite seats for UserC and UserD's team" in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "Alice", 10
+    )
+    game.alliance.pairs[1].name = "The Alliance"
+    assert 'Alice</b> chose opposite seats for "The Alliance"' in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "Alice", 99
+    )
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'
