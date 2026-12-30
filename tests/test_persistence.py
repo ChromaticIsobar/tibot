@@ -78,6 +78,27 @@ async def test_matching_current_picker_is_claimed_by_first_choice(tmp_path: Path
 
 
 @pytest.mark.asyncio
+async def test_unjoined_admin_override_can_pick_and_undo(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "admin-control.db")
+    game = await service.begin(-102, 11, "Creator", "creator", GameMode.WHOLE_BOARD)
+    game = await service.add_placeholder(game, "Bob")
+    game = await service.add_placeholder(game, "Carol")
+    game = await service.generate(game, seed=19)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+
+    with pytest.raises(ValueError, match="Only joined players"):
+        await service.pick(game, PickKind.FACTION, option, 99)
+
+    game = await service.pick(
+        game, PickKind.FACTION, option, 99, allow_unjoined=True
+    )
+    assert any(player.faction == option for player in game.players)
+    game, _, _ = await service.undo_last_choice(game, 99, allow_unjoined=True)
+    assert all(player.faction != option for player in game.players)
+    await repository.close()
+
+
+@pytest.mark.asyncio
 async def test_joined_player_can_remove_exact_roster_name(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "remove-player.db")
     game = await service.begin(-150, 11, "Creator", "creator", GameMode.MILTY)
