@@ -387,12 +387,13 @@ def test_current_picker_uses_linked_telegram_handle() -> None:
     assert "Current pick: <b>Offline Player</b>" in game_text(game, placeholder)
 
 
-def test_draft_recap_disables_faction_link_previews() -> None:
+def test_recaps_disable_faction_link_previews() -> None:
     drafting = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
     complete = Game(2, -1, GameMode.MILTY, GameStatus.COMPLETE, 1, 1)
     options = _recap_link_preview(drafting)
     assert options is not None and options.is_disabled
-    assert _recap_link_preview(complete) is None
+    options = _recap_link_preview(complete)
+    assert options is not None and options.is_disabled
 
 
 def test_slice_draft_recap_includes_faction_pool() -> None:

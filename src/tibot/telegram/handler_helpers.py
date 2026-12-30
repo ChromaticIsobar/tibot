@@ -164,9 +164,9 @@ async def _edit_game(
 
 
 def _recap_link_preview(game: Game) -> LinkPreviewOptions | None:
-    if game.status is GameStatus.DRAFTING:
-        return LinkPreviewOptions(is_disabled=True)
-    return None
+    # Recaps contain faction wiki links, but are control surfaces rather than
+    # link-preview messages. Keep the links clickable without expanding them.
+    return LinkPreviewOptions(is_disabled=True)
 
 
 def _show_empty_board(game: Game, action: str) -> bool:
