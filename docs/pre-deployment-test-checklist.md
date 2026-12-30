@@ -11,7 +11,7 @@ Status:
 
 ## Automated baseline
 
-- [x] `uv run pytest -q` (128 tests passing at the last audit)
+- [x] `uv run pytest -q` (129 tests passing at the last audit)
 - [x] `uv run ruff check src tests`
 - [x] `uv run mypy src`
 - [x] `uv lock --check`
@@ -118,7 +118,7 @@ Notes:
 - [x] `/die N` returns a value from 1 through N and rejects invalid N values (automated domain validation test).
 - [x] `/generate SEED factions=N slices=N` works during the roster phase (automated parser and service workflow tests).
 - [x] Automated coverage parses `/generate` seed and pool overrides and exposes Advanced controls.
-- [ ] `/alliancename`, `/removeplayer`, and `/claim` reject malformed or ambiguous input clearly.
+- [x] `/alliancename`, `/removeplayer`, and `/claim` reject malformed or ambiguous input clearly (automated service validation test).
 - [x] `/undo` can be repeated to walk backward through the persisted choice history (automated persistence test).
 - [x] `/undo PLAYER CHOICE` rewinds the requested faction, slice, or seat and later dependent choices (automated persistence test).
 - [x] Press an old inline button after another action; verify it is rejected as stale and the current controls return (automated revision test).
