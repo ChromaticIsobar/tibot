@@ -86,10 +86,29 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         names = {player.id: player.display_name for player in game.players}
         if game.setup.order:
             lines.extend(("", "Draft order:"))
-            lines.extend(
-                f"{index}. {names[player_id]}"
-                for index, player_id in enumerate(game.setup.order, start=1)
+            constrained = (
+                game.alliance is not None
+                and game.alliance.seating in {
+                    AllianceSeating.OPPOSITE,
+                    AllianceSeating.ADJACENT,
+                }
             )
+            if constrained and game.alliance is not None:
+                pair_by_id = {pair.id: pair for pair in game.alliance.pairs}
+                pair_order: list[int] = []
+                for turn in game.alliance.turns:
+                    pair_id = int(turn["pair_id"])
+                    if pair_id not in pair_order:
+                        pair_order.append(pair_id)
+                lines.extend(
+                    f"{index}. {pair_label(pair_by_id[pair_id], names)}"
+                    for index, pair_id in enumerate(pair_order, start=1)
+                )
+            else:
+                lines.extend(
+                    f"{index}. {names[player_id]}"
+                    for index, player_id in enumerate(game.setup.order, start=1)
+                )
         if game.status is GameStatus.DRAFTING and game.setup.slices:
             lines.append("")
             lines.extend(
@@ -111,6 +130,11 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         if diagnostics:
             lines.extend(("", f"<tg-spoiler>{'\n'.join(diagnostics)}</tg-spoiler>"))
     return "\n".join(lines)
+
+
+def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-untyped-def]
+    members = " & ".join(names[player_id] for player_id in pair.player_ids)
+    return html.escape(pair.name) if pair.name else html.escape(members)
 
 
 def seed_line(seed: int, label: str = "Seed") -> str:

@@ -5,6 +5,7 @@ import pytest
 from tibot.domain.content import ContentCatalog
 from tibot.domain.models import (
     AlliancePair,
+    AllianceSeating,
     AllianceState,
     Faction,
     Game,
@@ -162,6 +163,23 @@ def test_game_text_does_not_quote_named_team_recap() -> None:
     )
     assert "- TheBezt: Alice & Bob" in game_text(game)
     assert '- "TheBezt":' not in game_text(game)
+
+
+def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob"), Player(3, "Carol"), Player(4, "Dave")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2, 3, 4])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2)), AlliancePair(2, (3, 4))],
+        turns=[
+            {"pair_id": 2, "step": "seat_pair"},
+            {"pair_id": 1, "step": "seat_pair"},
+        ],
+    )
+    text = game_text(game)
+    assert "1. Carol &amp; Dave" in text
+    assert "2. Alice &amp; Bob" in text
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'
