@@ -180,6 +180,26 @@ def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
     text = game_text(game)
     assert "1. Carol &amp; Dave" in text
     assert "2. Alice &amp; Bob" in text
+
+
+def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-2",
+                "faction1": "The Xxcha Kingdom",
+            }
+        },
+        turns=[{"pair_id": 1, "step": "components"}],
+    )
+    text = game_text(game)
+    assert "Seats: 1 &amp; 2" in text
+    assert "The Xxcha Kingdom" in text
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'

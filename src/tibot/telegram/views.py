@@ -49,10 +49,10 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         names = {player.id: player.display_name for player in game.players}
         for pair in game.alliance.pairs:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
-            if pair.name:
-                lines.append(f"- {html.escape(pair.name)}: {members}")
-            else:
-                lines.append(f"- {html.escape(members)}")
+            label = html.escape(pair.name) if pair.name else html.escape(members)
+            details = _alliance_pair_details(game, pair.id)
+            suffix = f" ({'; '.join(details)})" if details else ""
+            lines.append(f"- {label}: {members}{suffix}" if pair.name else f"- {label}{suffix}")
     if draft_player is not None:
         picker = (
             f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
@@ -135,6 +135,32 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
 def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-untyped-def]
     members = " & ".join(names[player_id] for player_id in pair.player_ids)
     return html.escape(pair.name) if pair.name else html.escape(members)
+
+
+def _alliance_pair_details(game: Game, pair_id: int) -> list[str]:
+    if game.alliance is None:
+        return []
+    values = game.alliance.draft_values.get(str(pair_id), {})
+    details: list[str] = []
+    factions = [values[key] for key in ("faction1", "faction2") if key in values]
+    if factions:
+        details.append("Factions: " + ", ".join(faction_link(str(item)) for item in factions))
+    slices = [values[key] for key in ("slice1", "slice2") if key in values]
+    if slices:
+        details.append("Slices: " + ", ".join(f"{item}" for item in slices))
+    if "seat_pair" in values:
+        details.append(
+            "Seats: "
+            + html.escape(str(values["seat_pair"]).replace("-", " & "))
+        )
+    else:
+        seats = [values[key] for key in ("seat1", "seat2") if key in values]
+        if seats:
+            details.append(
+                "Seats: "
+                + html.escape(" & ".join(str(item) for item in seats))
+            )
+    return details
 
 
 def seed_line(seed: int, label: str = "Seed") -> str:
