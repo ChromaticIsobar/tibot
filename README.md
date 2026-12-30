@@ -3,8 +3,8 @@
 Telegram-native preparation tools for 3-6 player Twilight Imperium games.
 
 Development uses Python 3.12 and [uv](https://docs.astral.sh/uv/).
-The current bot version is `1.1.0b0` (declared in `pyproject.toml`); `/version` reports the
-running version in Telegram.
+The package version is declared in `pyproject.toml`; use `/version` to inspect the running bot
+version in Telegram.
 
 ## Initial setup
 
