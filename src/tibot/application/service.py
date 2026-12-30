@@ -281,18 +281,28 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             self.renderer.render_board, board, home_labels
         )
 
-    async def render_slices(self, game: Game) -> list[tuple[int, bytes]]:
+    async def render_slices(self, game: Game) -> list[tuple[int, str | None, bytes]]:
         if game.setup is None:
             return []
-        return [
-            (
-                item.id,
-                await asyncio.to_thread(
-                    self.renderer.render_slice, item.tiles, len(game.players)
-                ),
-            )
-            for item in game.setup.slices
-        ]
+        shapes: tuple[str | None, ...] = (
+            ("even", "odd") if len(game.players) == 4 else (None,)
+        )
+        rendered: list[tuple[int, str | None, bytes]] = []
+        for item in game.setup.slices:
+            for shape in shapes:
+                rendered.append(
+                    (
+                        item.id,
+                        shape,
+                        await asyncio.to_thread(
+                            self.renderer.render_slice,
+                            item.tiles,
+                            len(game.players),
+                            shape,
+                        ),
+                    )
+                )
+        return rendered
 
     async def render_empty_board(self, game: Game) -> bytes:
         board = self.generator.empty_board(

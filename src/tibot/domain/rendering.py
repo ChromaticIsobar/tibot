@@ -74,9 +74,14 @@ class BoardRenderer:
             )
         return self._png(canvas)
 
-    def render_slice(self, tile_ids: tuple[str, ...], player_count: int) -> bytes:
+    def render_slice(
+        self,
+        tile_ids: tuple[str, ...],
+        player_count: int,
+        shape: str | None = None,
+    ) -> bytes:
         edge = 150
-        positions = slice_preview_positions(player_count)
+        positions = slice_preview_positions(player_count, shape)
         if len(positions) != len(tile_ids) + 1:
             raise ValueError("Slice tile count does not match its geometry")
         tiles = [BoardTile(positions[0], None, BoardRole.HOME_PLACEHOLDER)]
@@ -126,7 +131,7 @@ class BoardRenderer:
             )
         elif tile.role is BoardRole.SLICE_PLACEHOLDER:
             path = self.asset_dir / "no_tile.png"
-            caption = str(tile.tile_id or "SLICE")
+            caption = str(tile.tile_id or "")
         else:
             path = self.tile_dir / f"ST_{tile.tile_id}.png"
             caption = str(tile.tile_id or "")

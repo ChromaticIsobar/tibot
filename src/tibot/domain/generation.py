@@ -183,7 +183,7 @@ class SetupGenerator:
                     board.tiles.append(
                         BoardTile(
                             position,
-                            f"SLICE {seat}",
+                            str(seat),
                             BoardRole.SLICE_PLACEHOLDER,
                         )
                     )

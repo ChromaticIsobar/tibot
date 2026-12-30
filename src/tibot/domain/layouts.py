@@ -32,7 +32,13 @@ def slice_layout_for(player_count: int) -> LayoutSpec:
         raise ValueError("A board requires 3 to 6 players") from exc
 
 
-def slice_preview_positions(player_count: int) -> tuple[BoardPosition, ...]:
+def slice_preview_positions(
+    player_count: int, shape: str | None = None
+) -> tuple[BoardPosition, ...]:
+    if player_count == 4 and shape == "odd":
+        return _SLICE_PREVIEWS_4_ODD
+    if shape not in (None, "even"):
+        raise ValueError(f"Unknown slice shape: {shape}")
     try:
         return _SLICE_PREVIEWS[player_count]
     except KeyError as exc:
@@ -257,7 +263,10 @@ _SLICE_PREVIEWS = {
     ),
     4: tuple(
         BoardPosition(*position)
-        for position in ((0, 0), (1, 4), (1, 5), (1, 0), (1, 1), (2, 9), (2, 10), (2, 11), (2, 1))
+        for position in (
+            (0, 0), (1, 4), (1, 5), (1, 0), (1, 1),
+            (2, 9), (2, 10), (2, 11), (2, 8),
+        )
     ),
     5: tuple(
         BoardPosition(*position)
@@ -268,3 +277,12 @@ _SLICE_PREVIEWS = {
         for position in ((1, 3), (1, 4), (1, 5), (1, 0), (0, 0), (1, 2))
     ),
 }
+
+# The old four-player randomizer renders every slice in both orientations.
+_SLICE_PREVIEWS_4_ODD = tuple(
+    BoardPosition(*position)
+    for position in (
+        (0, 0), (1, 5), (1, 0), (1, 1), (1, 2),
+        (2, 11), (2, 0), (2, 1), (3, 17),
+    )
+)
