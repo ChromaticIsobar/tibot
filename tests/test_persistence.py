@@ -519,6 +519,24 @@ async def test_whole_board_can_complete_without_a_draft(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_latest_completed_setup_is_available_after_current_setup_ends(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "latest-complete.db")
+    game = await service.begin(-550, 1, "One", "one", GameMode.WHOLE_BOARD)
+    for name in ("Two", "Three"):
+        game = await service.add_placeholder(game, name)
+    completed = await service.generate_board_only(game, seed=301)
+
+    newer = await repository.create_game(-550, 2, GameMode.MILTY)
+    await repository.cancel(newer)
+
+    latest = await repository.get_latest_completed(-550)
+    assert latest is not None and latest.id == completed.id
+    await repository.close()
+
+
+@pytest.mark.asyncio
 async def test_reroll_completed_alliance_clears_old_assignments(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "alliance-reroll.db")
     game = await service.begin(-501, 1, "One", "one", GameMode.WHOLE_BOARD)

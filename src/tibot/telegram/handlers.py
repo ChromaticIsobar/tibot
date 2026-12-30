@@ -243,8 +243,10 @@ def create_router(service: GameService) -> Router:
     @router.message(Command("randomplayer"))
     async def random_player_command(message: Message) -> None:
         game = await service.repository.get_active(message.chat.id)
+        if game is None:
+            game = await service.repository.get_latest_completed(message.chat.id)
         if game is None or not game.players:
-            await message.answer("This command needs an active setup roster.")
+            await message.answer("This command needs an active or completed setup roster.")
             return
         player_ids = [player.id for player in game.players if player.id is not None]
         result = service.generator.random_order(player_ids)
