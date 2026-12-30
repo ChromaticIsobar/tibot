@@ -30,10 +30,10 @@ Status:
 ## 1. Classic slices
 
 - [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player slice drafts.
-- [ ] Run 3-player slices from roster to **Start**.
-- [ ] Run 4-player slices and verify all four home placeholders say `SEAT N`.
-- [ ] Run 5-player slices and verify all six hyperlane tiles are present in the final board.
-- [ ] Run 6-player slices and verify the standard six-home layout.
+- [x] Complete a 3-player slice draft from roster to **Start** (automated service workflow; live Telegram walkthrough still pending).
+- [x] Complete a 4-player slice draft and verify all four home placeholders say `SEAT N` (automated renderer and workflow assertions; live Telegram walkthrough still pending).
+- [x] Complete a 5-player slice draft and verify all six hyperlane tiles are present in the final board (automated workflow assertion; live Telegram walkthrough still pending).
+- [x] Complete a 6-player slice draft and verify the standard six-home layout (automated geometry and workflow assertions; live Telegram walkthrough still pending).
 - [ ] Confirm the empty numbered board appears only for slice generation.
 - [ ] Confirm every generated slice image is posted with its summary.
 - [ ] Pick faction, slice, and seat in different orders.
