@@ -152,9 +152,8 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
 
 ### 7.2 Classic slices
 
-- [x] **7.2.1** Make a 3-player roster and start a slices setup. Confirm that the empty board with
-      numbered seats appears before generation and that the generated slice choices are posted as
-      images.
+- [x] **7.2.1** Make a 3-player roster and start a slices setup. Confirm that the generated slice
+      choices and the numbered placeholder board are posted without a redundant empty board.
 - [x] **7.2.2** Pick faction, slice, and seat in different orders. Confirm the recap, current-picker
       handle, choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
 - [x] **7.2.3** Press **Undo last choice** twice, then make the choices again and press **Start**.
