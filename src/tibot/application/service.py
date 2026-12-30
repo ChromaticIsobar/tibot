@@ -194,7 +194,12 @@ class GameService:
             alliance.stage = "seating"
         else:
             alliance.stage = "pairing"
-        return await self.repository.save_alliance(game, alliance, status=GameStatus.PAIRING)
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus.PAIRING,
+            action=(None, 0, "pairing_method", method, None),
+        )
 
     async def choose_alliance_member(self, game: Game, player_id: int) -> Game:
         if game.alliance is None or game.alliance.stage != "pairing":
@@ -220,7 +225,18 @@ class GameService:
             alliance.pending_player_id = None
             if len(alliance.pairs) * 2 == len(game.players):
                 alliance.stage = "seating"
-        return await self.repository.save_alliance(game, alliance, status=GameStatus.PAIRING)
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus.PAIRING,
+            action=(
+                alliance.pairs[-1].id if alliance.pairs else None,
+                len(alliance.pairs),
+                "pair_member",
+                str(player_id),
+                None,
+            ),
+        )
 
     @staticmethod
     def _pair_key(first: int, second: int) -> str:
@@ -287,7 +303,16 @@ class GameService:
         if game.alliance is None:
             game.alliance = alliance
         return await self.repository.save_alliance(
-            game, alliance, status=GameStatus(game.status)
+            game,
+            alliance,
+            status=GameStatus(game.status),
+            action=(
+                pair.id if pair else None,
+                alliance.turn_index,
+                "team_name",
+                normalized,
+                None,
+            ),
         )
 
     async def alliance_options(self, game: Game) -> dict[str, list[str]]:
@@ -356,6 +381,7 @@ class GameService:
             return await self.repository.save_alliance(
                 game, alliance, status=GameStatus.DRAFTING,
                 draft_order=list(draft.player_order), pick_index=0,
+                action=(None, 0, "seating_mode", seating.value, None),
             )
         turns = self._alliance_turns(game, seating)
         alliance = game.alliance
@@ -364,7 +390,12 @@ class GameService:
         alliance.turns = turns
         alliance.turn_index = 0
         alliance.draft_values = {}
-        return await self.repository.save_alliance(game, alliance, status=GameStatus.DRAFTING)
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus.DRAFTING,
+            action=(None, 0, "seating_mode", seating.value, None),
+        )
 
     def _alliance_turns(self, game: Game, seating: AllianceSeating) -> list[dict[str, object]]:
         steps = (
@@ -417,6 +448,7 @@ class GameService:
                 if step in {"slice1", "slice2"}
                 else None
             ),
+            action=(pair.id, alliance.turn_index - 1, step, value, acting_user_id),
         )
 
     async def _validate_alliance_step(
@@ -675,6 +707,7 @@ class GameService:
             updated = await self.repository.save_alliance(
                 game, alliance, status=GameStatus.DRAFTING
             )
+            await self.repository.undo_alliance_action(game.id)
             return updated, pair.name or "their team", PickKind.SEAT
         player_name, kind = await self.repository.last_pick(game)
         rewound = await self.repository.undo_pick(game, player_name, kind)
