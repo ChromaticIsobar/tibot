@@ -85,8 +85,8 @@ Notes:
 - [x] Have a team member and a non-member press a pair action; verify the four accountability-message variants (automated log test).
 - [x] Confirm anyone may press pairing controls; membership changes only the wording (automated joined-player control test).
 - [x] Confirm draft order is hidden until a seating mode is selected (automated recap test).
-- [x] Verify an 8-player roster is rejected early with the clear unsupported-generation message;
-      pairing does not begin until 8-player geometry exists (automated service test).
+- [x] Verify the roster cap is six players and Alliance mode requires an even roster larger than
+      two (automated validation tests).
 
 Notes:
 
@@ -248,8 +248,8 @@ exhaustive release rehearsal is desired.
 6. Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state.
-7. Try an 8-player Alliance roster and confirm the bot reports unsupported 8-player geometry
-   instead of attempting generation.
+7. Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
+   3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do.
 8. Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
    assignments reset while the previous result remains available through `/result`.
 
@@ -266,6 +266,6 @@ Notes:
 
 ## Open decisions
 
-- 8-player Alliance mode intentionally remains an early rejection until 8-player geometry exists;
-  pairing is not currently exposed independently of generation.
+- The current cap is six players. Alliance eligibility is intentionally defined as any even roster
+  larger than two, so future cap and geometry expansions should not require a new Alliance rule.
 - Constrained Alliance drafting currently advances one component pick per snake turn, producing the endpoint-repeating sequence above.

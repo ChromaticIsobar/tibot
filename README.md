@@ -189,7 +189,7 @@ can use `/removeplayer NAME` to remove an exact case-insensitive name while the 
 explicitly claims a placeholder. Draft controls and generation require either a joined player or a
 Telegram chat administrator.
 
-For 4, 6, or 8 participants, the roster offers **Classic singles mode** and **Alliance mode**.
+For 4 or 6 participants, the roster offers **Classic singles mode** and **Alliance mode**.
 Alliance mode pairs players randomly or manually, then supports free, opposite, or adjacent seating.
 After pairs have been assigned, name a team with:
 
@@ -203,8 +203,8 @@ unknown members, members of different teams, and attempts to name a team before 
 explicit `/alliancename USER_A USER_B TEAM` form is also accepted after pairing when both users
 identify the same team.
 
-Eight-player rosters and pairing are supported, but generation currently reports that 8-player
-geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator is added.
+The current roster cap is six players. Alliance mode is reserved for even rosters larger than two;
+when the cap and corresponding geometry are expanded, that rule will apply to the new even counts.
 
 `/randomplayer` chooses a random player from the active roster, or from the last completed setup
 when no setup is current. `/result` republishes the latest setup and board.
