@@ -33,6 +33,7 @@ from tibot.telegram.handler_helpers import (
     _pick_log_text,  # noqa: F401
     _recap_link_preview,  # noqa: F401
     _replace_with_mode_picker,
+    _roll_arguments,
     _run_message,
     _send_alliance_pick_log,
     _send_alliance_slice_mapping_previews,
@@ -60,6 +61,7 @@ HELP_TEXT = (
     "/randomplayer - choose a random player from the active or last completed roster\n"
     "/choice - choose from non-empty lines\n"
     "/die N - roll a number from 1 through N\n"
+    "/roll N[dM] [TH] - roll N dice (d10 by default) and count results >= TH\n"
     "/version - show the current bot version\n"
     "/result - show the active setup"
 )
@@ -299,6 +301,23 @@ def create_router(service: GameService) -> Router:
             result, seed = service.generator.random_die(int(command.args))
             await message.answer(
                 f"d{int(command.args)}: <b>{result}</b>\n\n{seed_line(seed)}",
+                parse_mode="HTML",
+            )
+        except ValueError as exc:
+            await message.answer(html.escape(str(exc)))
+
+    @router.message(Command("roll"))
+    async def roll_command(message: Message, command: CommandObject) -> None:
+        try:
+            count, sides, threshold = _roll_arguments(command.args)
+            results, seed, threshold_count = service.generator.random_roll(
+                count, sides, threshold
+            )
+            response = f"Roll {count}d{sides}: <b>{', '.join(map(str, results))}</b>"
+            if threshold is not None and threshold_count is not None:
+                response += f"\nCount >= {threshold}: <b>{threshold_count}</b>"
+            await message.answer(
+                f"{response}\n\n{seed_line(seed)}",
                 parse_mode="HTML",
             )
         except ValueError as exc:

@@ -33,6 +33,7 @@ from tibot.telegram.handlers import (
     _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _roll_arguments,
     _send_alliance_pick_log,
     _send_alliance_slice_mapping_previews,
     _send_game,
@@ -132,6 +133,7 @@ def test_help_lists_registered_commands_and_version_uses_package_version() -> No
         "/randomplayer",
         "/choice",
         "/die",
+        "/roll",
         "/version",
         "/result",
     ):
@@ -539,6 +541,16 @@ def test_generation_arguments_parse_seed_and_pool_overrides() -> None:
     assert _generation_arguments("slices=5 816 factions=7") == (816, 7, 5)
     with pytest.raises(ValueError, match="Usage: /generate"):
         _generation_arguments("816 817")
+
+
+def test_roll_arguments_parse_dice_and_threshold() -> None:
+    assert _roll_arguments("3d6") == (3, 6, None)
+    assert _roll_arguments("4") == (4, 10, None)
+    assert _roll_arguments("10D20 15") == (10, 20, 15)
+    with pytest.raises(ValueError, match="Usage: /roll"):
+        _roll_arguments("3x6")
+    with pytest.raises(ValueError, match="Usage: /roll"):
+        _roll_arguments("3d6 4 extra")
 
 
 def test_advanced_roster_keyboard_exposes_manual_and_generation_controls() -> None:

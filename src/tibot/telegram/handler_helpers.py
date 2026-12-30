@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
@@ -476,6 +477,17 @@ def _generation_arguments(arguments: str | None) -> tuple[int | None, int | None
         else:
             raise ValueError("Usage: /generate [SEED] [factions=N] [slices=N]")
     return seed, factions, slices
+
+
+def _roll_arguments(arguments: str | None) -> tuple[int, int, int | None]:
+    parts = (arguments or "").split()
+    if len(parts) not in {1, 2}:
+        raise ValueError("Usage: /roll N[dM] [TH]")
+    match = re.fullmatch(r"(\d+)(?:[dD](\d+))?", parts[0])
+    if match is None:
+        raise ValueError("Usage: /roll N[dM] [TH]")
+    threshold = int(parts[1]) if len(parts) == 2 else None
+    return int(match.group(1)), int(match.group(2) or 10), threshold
 
 
 def _choice_lines(text: str | None) -> list[str]:
