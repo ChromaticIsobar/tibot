@@ -160,3 +160,39 @@ async def test_alliance_manual_pairing_supports_six_players_and_names_pair_after
     assert named.player_ids == (players["Player 3"], players["Player 4"])
     assert game.alliance.stage == "seating"
     await repository.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", (GameMode.MILTY, GameMode.WHOLE_BOARD))
+@pytest.mark.parametrize("seating", (AllianceSeating.OPPOSITE, AllianceSeating.ADJACENT))
+@pytest.mark.parametrize("count", (4, 6))
+async def test_alliance_constrained_matrix_completes_and_maps_unique_choices(
+    tmp_path: Path,
+    mode: GameMode,
+    seating: AllianceSeating,
+    count: int,
+) -> None:
+    repository, service = await _service(
+        tmp_path / f"alliance-{seating.value}-{mode.value}-{count}.db"
+    )
+    game = await _roster(service, count, mode)
+    game = await service.begin_alliance(game, seed=30_000 + count)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, seating)
+
+    while game.alliance is not None and not game.alliance.complete:
+        options = await service.alliance_options(game)
+        step = next(step for step, values in options.items() if values)
+        game = await service.alliance_pick(game, step, options[step][0], game.created_by)
+
+    assert game.alliance is not None and game.alliance.complete
+    assert all(player.faction and player.seat for player in game.players)
+    assert len({player.faction for player in game.players}) == count
+    assert len({player.seat for player in game.players}) == count
+    if mode is GameMode.MILTY:
+        assert all(player.slice_id for player in game.players)
+        assert len({player.slice_id for player in game.players}) == count
+    completed = await service.confirm_start(game, game.created_by)
+    assert completed.status is GameStatus.COMPLETE
+    assert completed.setup is not None and completed.setup.speaker_seed is not None
+    await repository.close()
