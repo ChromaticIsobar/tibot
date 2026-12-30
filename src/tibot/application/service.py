@@ -316,7 +316,10 @@ class GameService:
         )
 
     async def alliance_options(self, game: Game) -> dict[str, list[str]]:
-        if game.alliance is None or game.alliance.complete:
+        if game.alliance is None:
+            return {}
+        self._normalize_alliance_turns(game)
+        if game.alliance.complete:
             return {}
         self._advance_alliance_turn(game)
         if game.alliance.complete:
@@ -358,6 +361,21 @@ class GameService:
         return [step for step in steps if not step.endswith("_map")], [
             step for step in steps if step.endswith("_map")
         ]
+
+    def _normalize_alliance_turns(self, game: Game) -> None:
+        alliance = game.alliance
+        if alliance is None or alliance.seating not in {
+            AllianceSeating.OPPOSITE,
+            AllianceSeating.ADJACENT,
+        }:
+            return
+        if not alliance.turns or any(
+            item.get("step") == "components" for item in alliance.turns
+        ):
+            return
+        alliance.turns = self._alliance_turns(game, alliance.seating)
+        alliance.turn_index = 0
+        self._advance_alliance_turn(game)
 
     async def _alliance_step_options(
         self,
@@ -487,6 +505,7 @@ class GameService:
         alliance = game.alliance
         if alliance.seating is AllianceSeating.FREE:
             raise ValueError("Free seating uses individual draft buttons")
+        self._normalize_alliance_turns(game)
         if alliance.complete:
             raise ValueError("Draft is already complete")
         self._advance_alliance_turn(game)
