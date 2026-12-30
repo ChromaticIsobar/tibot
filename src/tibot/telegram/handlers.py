@@ -312,7 +312,12 @@ def create_router(service: GameService) -> Router:
                     and game.alliance is not None
                     and not game.alliance.complete
                 ):
-                    alliance_turn = game.alliance.turns[game.alliance.turn_index]
+                    current_turn = game.alliance.turns[game.alliance.turn_index]
+                    selected_step = callback_data.value.split("|", 1)[0]
+                    alliance_turn = {
+                        "pair_id": current_turn["pair_id"],
+                        "step": selected_step,
+                    }
                 await query.answer()
                 if isinstance(query.message, Message):
                     await _dismiss_control(query.message)
@@ -500,10 +505,9 @@ async def _screen(  # type: ignore[no-untyped-def]
         }:
             if game.alliance.complete:
                 return None, draft_confirmation_keyboard(game)
-            turn = game.alliance.turns[game.alliance.turn_index]
             alliance_choices = await service.alliance_options(game)
             return None, alliance_draft_keyboard(
-                game, str(turn["step"]), alliance_choices[str(turn["step"])]
+                game, alliance_choices
             )
         draft = await service.repository.get_draft(game.id)
         if draft.complete:

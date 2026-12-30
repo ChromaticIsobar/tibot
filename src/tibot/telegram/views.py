@@ -175,25 +175,26 @@ def alliance_pairing_keyboard(game: Game) -> InlineKeyboardMarkup:
 
 
 def alliance_draft_keyboard(
-    game: Game, step: str, options: list[str]
+    game: Game, options_by_step: dict[str, list[str]]
 ) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for value in options:
-        label = value
-        if step.startswith("slice"):
-            label = f"Slice {value}"
-        elif step == "seat_pair":
-            label = f"Seats {value.replace('-', ' and ')}"
-        elif step in {"seat1", "seat2"}:
-            label = f"Seat {value}"
-        elif step == "faction_map":
-            label = "Faction order" if value == "same" else "Swap factions"
-        elif step == "slice_map":
-            label = "Slice order" if value == "same" else "Swap slices"
-        builder.button(
-            text=label,
-            callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
-        )
+    for step, options in options_by_step.items():
+        for value in options:
+            label = value
+            if step.startswith("slice"):
+                label = f"Slice {value}"
+            elif step == "seat_pair":
+                label = f"Seats {value.replace('-', ' and ')}"
+            elif step in {"seat1", "seat2"}:
+                label = f"Seat {value}"
+            elif step == "faction_map":
+                label = "Faction order" if value == "same" else "Swap factions"
+            elif step == "slice_map":
+                label = "Slice order" if value == "same" else "Swap slices"
+            builder.button(
+                text=label,
+                callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
+            )
     builder.button(text="Start new setup", callback_data=_callback(game, "new_setup", "_"))
     builder.adjust(1)
     return builder.as_markup()
