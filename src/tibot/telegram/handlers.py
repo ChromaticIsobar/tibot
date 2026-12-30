@@ -34,12 +34,10 @@ from tibot.telegram.handler_helpers import (
     _replace_with_mode_picker,
     _run_message,
     _send_alliance_pick_log,
-    _send_empty_board,
     _send_game,
     _send_pick_log,
     _send_slices,
     _setup_choice_log,
-    _show_empty_board,
     _undo_arguments,
 )
 from tibot.telegram.views import mode_keyboard, seed_line
@@ -189,7 +187,6 @@ def create_router(service: GameService) -> Router:
                 service.generate(game, seed, factions, slices),
                 service,
                 publish_slices=True,
-                empty_game=game if _show_empty_board(game, "generate") else None,
             )
         except ValueError as exc:
             await message.answer(html.escape(str(exc)))
@@ -376,8 +373,6 @@ def create_router(service: GameService) -> Router:
                 if isinstance(query.message, Message):
                     await _dismiss_control(query.message)
                     control_removed = True
-                    if _show_empty_board(game, callback_data.action):
-                        await _send_empty_board(query.message, game, service)
                 is_admin = await _chat_admin(
                     query.bot, query.message.chat.id, query.from_user.id
                 )

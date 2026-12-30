@@ -169,10 +169,6 @@ def _recap_link_preview(game: Game) -> LinkPreviewOptions | None:
     return LinkPreviewOptions(is_disabled=True)
 
 
-def _show_empty_board(game: Game, action: str) -> bool:
-    return game.mode is GameMode.MILTY and action == "generate"
-
-
 async def _screen(  # type: ignore[no-untyped-def]
     game: Game, service: GameService, *, advanced: bool = False
 ):
@@ -211,22 +207,17 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
         )
 
 
-async def _send_empty_board(message: Message, game: Game, service: GameService) -> None:
-    image = await service.render_empty_board(game)
-    await message.answer_photo(
-        BufferedInputFile(image, filename=f"tibot-empty-{len(game.players)}p.png")
-    )
-
-
 async def _send_slices(message: Message, game: Game, service: GameService) -> None:
     assert game.setup is not None
     slices = {item.id: item for item in game.setup.slices}
-    for slice_id, image in await service.render_slices(game):
+    for slice_id, shape, image in await service.render_slices(game):
         item = slices[slice_id]
+        shape_label = f" ({shape})" if shape else ""
+        filename_shape = f"-{shape}" if shape else ""
         await message.answer_photo(
-            BufferedInputFile(image, filename=f"slice-{slice_id}.png"),
+            BufferedInputFile(image, filename=f"slice-{slice_id}{filename_shape}.png"),
             caption=(
-                f"<b>Slice {slice_id}</b>\n"
+                f"<b>Slice {slice_id}{shape_label}</b>\n"
                 f"{item.resources} resources / {item.influence} influence"
             ),
             parse_mode="HTML",
@@ -388,12 +379,9 @@ async def _run_message(  # type: ignore[no-untyped-def]
     service: GameService,
     *,
     publish_slices: bool = False,
-    empty_game: Game | None = None,
 ) -> None:
     try:
         await _dismiss_last_control(message.chat.id)
-        if empty_game is not None:
-            await _send_empty_board(message, empty_game, service)
         game = await operation
         if publish_slices:
             await _send_slices(message, game, service)
