@@ -545,6 +545,42 @@ async def test_whole_board_can_complete_without_a_draft(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_undo_choice_resolves_player_handle(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "undo-handle.db")
+    game = await repository.create_game(-251, 101, GameMode.WHOLE_BOARD)
+    for user_id, username in enumerate(("MarcoTiraboschi", "PlayerTwo", "PlayerThree"), 101):
+        await repository.add_player(
+            game.id,
+            username,
+            user_id,
+            username,
+        )
+    game = await repository.get_game(game.id)
+    assert game is not None
+    game = await service.generate(game, seed=76)
+    draft = await repository.get_draft(game.id)
+    current = next(player for player in game.players if player.id == draft.current_player_id)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+    game = await service.pick(
+        game,
+        PickKind.FACTION,
+        option,
+        current.telegram_user_id or 101,
+        current.telegram_username,
+    )
+
+    game, rewound = await service.undo_choice(
+        game, f"@{current.telegram_username}", PickKind.FACTION, 101
+    )
+
+    assert rewound == 1
+    assert next(
+        player for player in game.players if player.id == current.id
+    ).faction is None
+    await repository.close()
+
+
+@pytest.mark.asyncio
 async def test_alliance_name_can_target_a_member_of_an_assigned_team(
     tmp_path: Path,
 ) -> None:

@@ -261,7 +261,7 @@ def create_router(service: GameService) -> Router:
             )
             await _send_game(message, game, service)
         except (ValueError, ConflictError) as exc:
-            await message.answer(html.escape(str(exc)))
+            await message.answer(str(exc))
 
     @router.message(Command("randomplayer"))
     async def random_player_command(message: Message) -> None:

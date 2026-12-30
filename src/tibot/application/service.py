@@ -260,6 +260,19 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         allow_unjoined: bool = False,
     ) -> tuple[Game, int]:
         self._require_controller(game, acting_user_id, allow_unjoined)
+        normalized_handle = player_name.strip().removeprefix("@").casefold()
+        matched_player = next(
+            (
+                player
+                for player in game.players
+                if player.telegram_username
+                and player.telegram_username.strip().removeprefix("@").casefold()
+                == normalized_handle
+            ),
+            None,
+        )
+        if matched_player is not None:
+            player_name = matched_player.display_name
         rewound = await self.repository.undo_pick(game, player_name, kind)
         return await self._required_game(game.id), rewound
 

@@ -532,6 +532,7 @@ def test_undo_arguments_support_player_names_with_spaces() -> None:
         "Offline Player",
         PickKind.FACTION,
     )
+    assert _undo_arguments("@alice faction") == ("@alice", PickKind.FACTION)
     with pytest.raises(ValueError, match="faction, slice, or seat"):
         _undo_arguments("Offline Player color")
 
