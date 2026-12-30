@@ -16,7 +16,8 @@ from tibot.domain.models import (
     PickKind,
     Player,
 )
-from tibot.infrastructure.repository_common import SQL, ConflictError
+
+from .common import SQL, ConflictError
 
 
 class RepositoryWorkflowMixin:
@@ -464,5 +465,4 @@ class RepositoryWorkflowMixin:
             SQL["bump_game"],
             (game_id,),
         )
-
 
