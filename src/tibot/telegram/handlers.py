@@ -88,6 +88,7 @@ def create_router(service: GameService) -> Router:
         if message.chat.type == "private":
             await message.answer("Add me to a group chat to prepare a game.")
             return
+        await _dismiss_last_control(message.chat.id)
         game = await service.repository.get_active(message.chat.id)
         if command.args and command.args.strip().casefold() == "new":
             if game is not None and not await _can_control(
