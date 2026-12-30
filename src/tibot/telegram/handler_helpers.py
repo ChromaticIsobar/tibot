@@ -152,7 +152,7 @@ async def _edit_game(
     if not isinstance(query.message, Message):
         return
     draft_player, markup = await _screen(game, service, advanced=advanced)
-    if publish_board or game.status is GameStatus.COMPLETE:
+    if publish_board:
         await _send_board(query.message, game, service)
     control = await query.message.answer(
         game_text(game, draft_player),

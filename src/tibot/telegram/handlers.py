@@ -404,7 +404,7 @@ def create_router(service: GameService) -> Router:
             }
             if callback_data.action == "undo_last" and isinstance(query.message, Message):
                 await query.message.answer("The last draft choice was undone.")
-            if callback_data.action in {"start", "undo_last"}:
+            if callback_data.action == "undo_last":
                 publish_board = True
             if (
                 callback_data.action in {"generate", "alliance_begin"}
