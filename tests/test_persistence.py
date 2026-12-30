@@ -199,6 +199,14 @@ async def test_alliance_component_turns_use_repeating_endpoint_snake(
     assert turn_order[: len(order) * 3] == (
         order + list(reversed(order)) + order
     )
+
+    picked_pairs = []
+    for _ in range(len(order) * 3):
+        options = await service.alliance_options(game)
+        picked_pairs.append(int(game.alliance.turns[game.alliance.turn_index]["pair_id"]))
+        step = next(step for step, values in options.items() if values)
+        game = await service.alliance_pick(game, step, options[step][0], 1)
+    assert picked_pairs == order + list(reversed(order)) + order
     await repository.close()
 
 
