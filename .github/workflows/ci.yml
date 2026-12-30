@@ -2,7 +2,14 @@ name: CI
 
 on:
   push:
+    branches:
+      - develop
+      - main
   pull_request:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
 
 jobs:
   quality:
@@ -20,4 +27,3 @@ jobs:
       - run: uv run mypy src
       - run: uv run pytest -q
       - run: uv lock --check
-
