@@ -448,3 +448,47 @@ async def test_deleted_database_recreates_clean_schema(tmp_path: Path) -> None:
     version = await cursor.fetchone()
     assert version is not None and version[0] >= 2
     await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_alliance_name_can_be_set_during_draft_and_other_joined_player_can_press(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "alliance-controls.db")
+    game = await service.begin(-950, 1, "Alice", "alice", GameMode.WHOLE_BOARD)
+    for name in ("Bob", "Carol", "Dave"):
+        game = await service.add_placeholder(game, name)
+    bob = next(player for player in game.players if player.display_name == "Bob")
+    assert bob.id is not None
+    await repository.claim(game.id, "Bob", 2, "bob")
+    game = await repository.get_game(game.id)
+    assert game is not None
+
+    game = await service.begin_alliance(game, seed=50_600)
+    game = await service.choose_alliance_method(game, "random")
+    pair = game.alliance.pairs[0] if game.alliance is not None else None
+    assert pair is not None
+    names = {player.id: player.display_name for player in game.players}
+    first, second = (names[player_id] for player_id in pair.player_ids)
+    game = await service.name_alliance(game, first, second, "Mid Draft Team")
+    assert next(item for item in game.alliance.pairs if item.id == pair.id).name == (
+        "Mid Draft Team"
+    )
+    game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
+    options = await service.alliance_options(game)
+    step = next(step for step, values in options.items() if values)
+    updated = await service.alliance_pick(game, step, options[step][0], 2)
+    assert updated.alliance is not None
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_whole_board_reroll_is_rejected_after_a_draft_pick(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "reroll-after-pick.db")
+    game = await _roster(service, 3, GameMode.WHOLE_BOARD)
+    game = await service.generate(game, seed=50_700)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+    game = await service.pick(game, PickKind.FACTION, option, game.created_by)
+    with pytest.raises(ValueError, match="cannot be rerolled"):
+        await service.reroll(game)
+    await repository.close()
