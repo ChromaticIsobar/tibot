@@ -1,3 +1,8 @@
 """TIBot package."""
 
-__version__ = "1.1.0beta0"
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("tibot")
+except PackageNotFoundError:
+    __version__ = "unknown"
