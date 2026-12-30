@@ -177,6 +177,19 @@ In a Telegram group, `/setup` opens the persistent setup wizard. Players join th
 buttons; `/addplayer NAME` creates an offline seat and `/addplayer @handle` creates a seat that the
 matching user can claim by joining. A joined player can use `/removeplayer NAME` to remove an exact
 case-insensitive name while the roster is open. `/claim NAME` explicitly claims a placeholder.
+
+For 4, 6, or 8 participants, the roster offers **Classic singles mode** and **Alliance mode**.
+Alliance mode pairs players randomly or manually, then supports free, opposite, or adjacent seating.
+Name a team at any point with:
+
+```text
+/alliancename @alice @bob The Alliance
+/alliancename "Alice Example" "Bob Example" The Alliance
+```
+
+Eight-player rosters and pairing are supported, but generation currently reports that 8-player
+geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator is added.
+
 `/randomplayer` chooses a random player from the active roster, while `/result` republishes the latest
 setup and board.
 
