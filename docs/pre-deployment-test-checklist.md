@@ -213,13 +213,14 @@ verified.
       faction, slice, and seat choices, then press **Start** and verify seat 1 is Speaker.
       This covers the unconstrained individual draft path. Passed in the secondary Telegram test
       chat.
-- [ ] **7.4.4** Run a 4-player **opposite-seating slices** draft. Confirm pair turns, opposite-seat
+- [x] **7.4.4** Run a 4-player **opposite-seating slices** draft. Confirm pair turns, opposite-seat
       choices, two factions, slice choices, faction/slice mappings, pair-level undo, and **Start**.
       Confirm faction links remain clickable but the accountability log does not preview the wiki.
-- [ ] **7.4.5** Run a 4-player **adjacent-seating slices** draft. Try an invalid first seat, an
+      Passed in the secondary Telegram test chat.
+- [x] **7.4.5** Run a 4-player **adjacent-seating slices** draft. Try an invalid first seat, an
       invalid second seat, and a choice that makes the remaining matching impossible; each must be
       rejected. Complete the mapping, press **Start**, and verify the final team recap and
-      seat-1 Speaker.
+      seat-1 Speaker. Passed in the secondary Telegram test chat.
 - [ ] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
       behavior, six-player alliance pairing, **Start**, and randomized Speaker at the larger
       supported roster size.
