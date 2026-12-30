@@ -240,34 +240,34 @@ exhaustive release rehearsal is desired.
 
 ### 7.5 Commands, stale controls, and recovery
 
-1. In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
+- [ ] **7.5.1** In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
    `/choice` with blank lines, and `/die 6`. Check the returned values and spoiler-hidden seeds.
-2. Exercise `/removeplayer`, `/claim`, and `/alliancename` with an unknown name, an ambiguous name,
+- [ ] **7.5.2** Exercise `/removeplayer`, `/claim`, and `/alliancename` with an unknown name, an ambiguous name,
    missing arguments, a pre-pairing team name, and a member from a different team. Confirm each
    error is clear and the setup remains unchanged.
-3. Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
+- [ ] **7.5.3** Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
    slice, and seat. Confirm dependent choices are rewound in order.
-4. As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
+- [ ] **7.5.4** As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
    one classic draft pick, one Alliance pair action, **Undo last choice**, and **Start**. Confirm
    each succeeds; repeat as a normal non-joined member and confirm each control is rejected.
-5. Press an old inline button after another action and press the same current button twice, once in
+- [ ] **7.5.5** Press an old inline button after another action and press the same current button twice, once in
    a classic draft and once in an Alliance draft. Confirm stale and duplicate presses are rejected
    and only one choice is recorded.
-6. Start a second generation while the first is running. Confirm the older result cannot replace
+- [ ] **7.5.6** Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state.
-7. Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
+- [ ] **7.5.7** Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
    3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do.
-8. Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
+- [ ] **7.5.8** Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
    assignments reset while the previous result remains available through `/result`.
 
 ### 7.6 Deployment smoke test
 
-1. On the deployment VM, pull the release, rebuild the image, and restart the service. Follow logs
+- [ ] **7.6.1** On the deployment VM, pull the release, rebuild the image, and restart the service. Follow logs
    with `docker compose logs -f` and confirm startup, migrations, and health checks succeed.
-2. Complete a small setup, restart the container, and confirm the `/data` database and active setup
+- [ ] **7.6.2** Complete a small setup, restart the container, and confirm the `/data` database and active setup
    survive. Stop and start the container once more to verify the mounted volume is persistent.
-3. Inspect logs for errors and confirm that neither `BOT_TOKEN` nor private message bodies appear.
+- [ ] **7.6.3** Inspect logs for errors and confirm that neither `BOT_TOKEN` nor private message bodies appear.
    Keep the seed, chat, and any issue link in the `Notes` field below.
 
 Notes:
