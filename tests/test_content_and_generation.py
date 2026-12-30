@@ -207,6 +207,20 @@ def test_random_die_is_inclusive_seeded_and_validated(catalog: ContentCatalog) -
         generator.random_die(0)
 
 
+def test_random_roll_is_seeded_and_reports_threshold_count(catalog: ContentCatalog) -> None:
+    generator = SetupGenerator(catalog)
+    first = generator.random_roll(5, 6, 4, seed=123)
+    assert first == generator.random_roll(5, 6, 4, seed=123)
+    assert len(first[0]) == 5
+    assert all(1 <= result <= 6 for result in first[0])
+    assert first[2] == sum(result >= 4 for result in first[0])
+    assert generator.random_roll(2, 1, seed=5)[2] is None
+    with pytest.raises(ValueError):
+        generator.random_roll(0, 6)
+    with pytest.raises(ValueError):
+        generator.random_roll(2, 0)
+
+
 def test_custom_slice_and_faction_pool_sizes(catalog: ContentCatalog) -> None:
     setup = SetupGenerator(catalog).milty(
         [1, 2, 3], seed=7, faction_count=7, slice_count=5

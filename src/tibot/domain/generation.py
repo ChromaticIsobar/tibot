@@ -223,6 +223,24 @@ class SetupGenerator:
         seed = seed if seed is not None else secrets.randbits(63)
         return Random(seed).randint(1, sides), seed
 
+    @staticmethod
+    def random_roll(
+        count: int,
+        sides: int,
+        threshold: int | None = None,
+        seed: int | None = None,
+    ) -> tuple[list[int], int, int | None]:
+        if count < 1:
+            raise ValueError("A roll must contain at least one die")
+        if sides < 1:
+            raise ValueError("A die must have at least one side")
+        seed = seed if seed is not None else secrets.randbits(63)
+        rng = Random(seed)
+        results = [rng.randint(1, sides) for _ in range(count)]
+        if threshold is None:
+            return results, seed, None
+        return results, seed, sum(result >= threshold for result in results)
+
     def empty_board(self, player_count: int, *, slices: bool) -> BoardLayout:
         if not 3 <= player_count <= 6:
             raise ValueError("A board requires 3 to 6 players")
