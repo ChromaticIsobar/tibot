@@ -30,10 +30,10 @@ Status:
 ## 1. Classic slices
 
 - [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player slice drafts.
-- [x] Complete a 3-player slice draft from roster to **Start** (automated service workflow; live Telegram walkthrough still pending).
-- [x] Complete a 4-player slice draft and verify all four home placeholders say `SEAT N` (automated renderer and workflow assertions; live Telegram walkthrough still pending).
-- [x] Complete a 5-player slice draft and verify all six hyperlane tiles are present in the final board (automated workflow assertion; live Telegram walkthrough still pending).
-- [x] Complete a 6-player slice draft and verify the standard six-home layout (automated geometry and workflow assertions; live Telegram walkthrough still pending).
+- [x] Complete a 3-player slice draft from roster to **Start** (automated service workflow).
+- [x] Complete a 4-player slice draft and verify all four home placeholders say `SEAT N` (automated renderer and workflow assertions).
+- [x] Complete a 5-player slice draft and verify all six hyperlane tiles are present in the final board (automated workflow assertion).
+- [x] Complete a 6-player slice draft and verify the standard six-home layout (automated geometry and workflow assertions).
 - [x] Confirm the empty numbered board appears only for slice generation (automated view test).
 - [x] Confirm every generated slice image is posted with its summary (automated publication test).
 - [x] Pick faction, slice, and seat in different orders (automated service matrix).
@@ -224,9 +224,10 @@ verified.
 - [x] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
       behavior, six-player alliance pairing, **Start**, and randomized Speaker at the larger
       supported roster size. Passed in the secondary Telegram test chat.
-- [ ] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
+- [x] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
       matching, faction-to-seat mapping, restart/resume during pairing or drafting, and randomized
-      Speaker. This covers the larger geometry and pair-level whole-board path.
+      Speaker. This covers the larger geometry and pair-level whole-board path. Passed in the
+      secondary Telegram test chat.
 - [x] **7.4.8** Run one targeted 6-player **opposite-seating whole-board** smoke test. Verify the
       available opposite pairs are `1 & 4`, `2 & 5`, and `3 & 6`, then complete the draft through
       **Start**. Do not repeat the full matrix. Passed in the secondary Telegram test chat.
