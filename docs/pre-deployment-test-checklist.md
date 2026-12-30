@@ -256,9 +256,9 @@ exhaustive release rehearsal is desired.
 - [ ] **7.5.5** Press an old inline button after another action and press the same current button twice, once in
    a classic draft and once in an Alliance draft. Confirm stale and duplicate presses are rejected
    and only one choice is recorded.
-- [ ] **7.5.6** Start a second generation while the first is running. Confirm the older result cannot replace
+- [x] **7.5.6** Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
-   `/result` recover the expected state.
+   `/result` recover the expected state. Passed in the secondary Telegram test chat.
 - [ ] **7.5.7** Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
    3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do.
 - [ ] **7.5.8** Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
