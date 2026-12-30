@@ -150,7 +150,8 @@ def test_game_text_uses_member_names_for_unnamed_team() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
     game.alliance = AllianceState(pairs=[AlliancePair(1, (1, 2))])
-    assert "- Alice &amp; Bob: Alice & Bob" in game_text(game)
+    assert "- Alice &amp; Bob" in game_text(game)
+    assert "- Alice &amp; Bob: Alice & Bob" not in game_text(game)
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'

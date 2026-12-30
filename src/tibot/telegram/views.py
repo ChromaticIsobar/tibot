@@ -49,8 +49,10 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         names = {player.id: player.display_name for player in game.players}
         for pair in game.alliance.pairs:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
-            label = f'"{pair.name}"' if pair.name else html.escape(members)
-            lines.append(f"- {label}: {members}")
+            if pair.name:
+                lines.append(f'- "{html.escape(pair.name)}": {members}')
+            else:
+                lines.append(f"- {html.escape(members)}")
     if draft_player is not None:
         picker = (
             f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
@@ -73,8 +75,12 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         )
         names = {player.id: player.display_name for player in game.players}
         members = " & ".join(names[player_id] for player_id in pair.player_ids)
-        team = f'"{pair.name}"' if pair.name else html.escape(members)
-        lines.extend(("", f"Current pick: <b>{team} ({members})</b>"))
+        team = (
+            f'"{html.escape(pair.name)}" ({members})'
+            if pair.name
+            else html.escape(members)
+        )
+        lines.extend(("", f"Current pick: <b>{team}</b>"))
     if game.setup is not None:
         lines.extend(("", seed_line(game.setup.seed)))
         names = {player.id: player.display_name for player in game.players}
