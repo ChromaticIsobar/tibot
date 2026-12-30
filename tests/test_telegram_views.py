@@ -28,6 +28,7 @@ from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
     HELP_TEXT,
     _alliance_pick_log_text,
+    _can_control,
     _choice_lines,
     _generation_arguments,
     _pick_log_text,
@@ -129,6 +130,21 @@ def test_setup_choice_logs_keep_a_choice_history() -> None:
     assert seed_line(42, "Speaker seed") == (
         "<tg-spoiler>Speaker seed: 42</tg-spoiler>"
     )
+
+
+@pytest.mark.asyncio
+async def test_chat_admin_can_control_without_joining() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    game.players = [Player(10, "Alice", telegram_user_id=10)]
+    bot = SimpleNamespace(
+        get_chat_member=AsyncMock(return_value=SimpleNamespace(status="administrator"))
+    )
+
+    assert await _can_control(game, bot, -100, 99)
+
+    bot.get_chat_member.return_value = SimpleNamespace(status="member")
+    assert not await _can_control(game, bot, -100, 99)
+    assert await _can_control(game, bot, -100, 10)
 
 
 def test_active_setup_keyboards_offer_a_new_setup() -> None:

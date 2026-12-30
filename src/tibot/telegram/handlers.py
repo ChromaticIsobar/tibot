@@ -18,6 +18,8 @@ from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.handler_helpers import (
     _alliance_pick_log_text,  # noqa: F401
     _apply_setup_action,
+    _can_control,
+    _chat_admin,
     _choice_lines,
     _controlled_roster,
     _dismiss_control,
@@ -86,8 +88,12 @@ def create_router(service: GameService) -> Router:
             return
         game = await service.repository.get_active(message.chat.id)
         if command.args and command.args.strip().casefold() == "new":
-            if game is not None and not _joined(game, _message_user(message).id):
-                await message.answer("Join the active setup before replacing it.")
+            if game is not None and not await _can_control(
+                game, message.bot, message.chat.id, _message_user(message).id
+            ):
+                await message.answer(
+                    "Join the active setup or use a chat-admin account before replacing it."
+                )
                 return
             await message.answer("Choose a new setup mode:", reply_markup=mode_keyboard())
             return
@@ -103,8 +109,10 @@ def create_router(service: GameService) -> Router:
             await message.answer("Start a setup first with /setup.")
             return
         user = _message_user(message)
-        if not _joined(game, user.id):
-            await message.answer("Only joined players can add placeholders.")
+        if not await _can_control(game, message.bot, message.chat.id, user.id):
+            await message.answer(
+                "Join the setup or use a chat-admin account to add players."
+            )
             return
         name = (command.args or "").strip()
         if not name:
@@ -121,9 +129,13 @@ def create_router(service: GameService) -> Router:
         if not name:
             await message.answer("Usage: /removeplayer NAME")
             return
+        user = _message_user(message)
+        is_admin = await _chat_admin(message.bot, message.chat.id, user.id)
         await _run_message(
             message,
-            service.remove_player(game, name, _message_user(message).id),
+            service.remove_player(
+                game, name, user.id, allow_unjoined=is_admin
+            ),
             service,
         )
 
@@ -204,17 +216,22 @@ def create_router(service: GameService) -> Router:
             await message.answer("There is no active draft to rewind.")
             return
         user = _message_user(message)
-        if not _joined(game, user.id):
-            await message.answer("Join the setup before controlling it.")
+        is_admin = await _chat_admin(message.bot, message.chat.id, user.id)
+        if not _joined(game, user.id) and not is_admin:
+            await message.answer(
+                "Join the setup or use a chat-admin account before controlling it."
+            )
             return
         try:
             if command.args and command.args.strip():
                 player_name, kind = _undo_arguments(command.args)
                 game, rewound = await service.undo_choice(
-                    game, player_name, kind, user.id
+                    game, player_name, kind, user.id, allow_unjoined=is_admin
                 )
             else:
-                game, player_name, kind = await service.undo_last_choice(game, user.id)
+                game, player_name, kind = await service.undo_last_choice(
+                    game, user.id, allow_unjoined=is_admin
+                )
                 rewound = 1
             suffix = "" if rewound == 1 else f" and {rewound - 1} later pick(s)"
             await message.answer(
@@ -308,8 +325,13 @@ def create_router(service: GameService) -> Router:
                 if game.revision != callback_data.revision:
                     raise ConflictError("This screen is stale; use /setup to refresh")
                 if callback_data.action == "new_setup":
-                    if not _joined(game, query.from_user.id):
-                        raise ValueError("Join the setup before replacing it")
+                    is_admin = await _chat_admin(
+                        query.bot, query.message.chat.id, query.from_user.id
+                    )
+                    if not _joined(game, query.from_user.id) and not is_admin:
+                        raise ValueError(
+                            "Join the setup or use a chat-admin account before replacing it"
+                        )
                     await query.answer()
                     if isinstance(query.message, Message):
                         await _replace_with_mode_picker(query.message)
@@ -356,7 +378,32 @@ def create_router(service: GameService) -> Router:
                     control_removed = True
                     if _show_empty_board(game, callback_data.action):
                         await _send_empty_board(query.message, game, service)
-                game = await _apply_setup_action(query, callback_data, game, service)
+                is_admin = await _chat_admin(
+                    query.bot, query.message.chat.id, query.from_user.id
+                )
+                control_actions = {
+                    "advanced",
+                    "help_add",
+                    "help_generate",
+                    "join",
+                    "leave",
+                    "noop",
+                }
+                if (
+                    callback_data.action not in control_actions
+                    and not _joined(game, query.from_user.id)
+                    and not is_admin
+                ):
+                    raise ValueError(
+                        "Join the setup or use a chat-admin account before controlling it"
+                    )
+                game = await _apply_setup_action(
+                    query,
+                    callback_data,
+                    game,
+                    service,
+                    allow_unjoined=is_admin,
+                )
             publish_board = callback_data.action in {
                 "generate", "reroll", "alliance_begin"
             }

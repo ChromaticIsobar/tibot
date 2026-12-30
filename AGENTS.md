@@ -60,8 +60,8 @@ its mocked test passes.
   record a second choice. Remove stale controls promptly and put the refreshed UI at the bottom
   after generated media and choice-log messages.
 - Keep choice messages as a lightweight accountability log. Controls are group-owned: any joined
-  player may press them, while the message wording identifies whether the actor is the selected
-  player/team member or is acting for someone else.
+  player or Telegram chat administrator may press them, while the message wording identifies
+  whether the actor is the selected player/team member or is acting for someone else.
 - Hide complete seed lines, scores, and warnings with Telegram spoilers. Faction names must use
   the maintained wiki-link reference, including irregular links.
 - Preserve deterministic seeds and persist reroll history. A failed generation must leave the

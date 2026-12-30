@@ -75,8 +75,10 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             raise ValueError("You are not a removable player in this roster")
         return await self._required_game(game.id)
 
-    async def remove_player(self, game: Game, name: str, acting_user_id: int) -> Game:
-        self._require_controller(game, acting_user_id)
+    async def remove_player(
+        self, game: Game, name: str, acting_user_id: int, *, allow_unjoined: bool = False
+    ) -> Game:
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if not name.strip():
             raise ValueError("A player name is required")
         if not await self.repository.remove_player_by_name(game, name):
@@ -141,6 +143,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         value: str,
         acting_user_id: int,
         acting_username: str | None = None,
+        *,
+        allow_unjoined: bool = False,
     ) -> Game:
         if game.status is not GameStatus.DRAFTING:
             raise ValueError("This game does not have an active draft")
@@ -165,12 +169,14 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
                     acting_username,
                 )
                 game = await self._required_game(game.id)
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
         updated = await self.repository.pick(game, player_id, kind, value, acting_user_id)
         return updated
 
-    async def confirm_start(self, game: Game, acting_user_id: int) -> Game:
-        self._require_controller(game, acting_user_id)
+    async def confirm_start(
+        self, game: Game, acting_user_id: int, *, allow_unjoined: bool = False
+    ) -> Game:
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if game.alliance is not None and game.alliance.seating in {
             AllianceSeating.OPPOSITE,
             AllianceSeating.ADJACENT,
@@ -197,9 +203,9 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         return await self.repository.finalize_setup(game)
 
     async def undo_last_choice(
-        self, game: Game, acting_user_id: int
+        self, game: Game, acting_user_id: int, *, allow_unjoined: bool = False
     ) -> tuple[Game, str, PickKind]:
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if game.alliance is not None and game.alliance.seating in {
             AllianceSeating.OPPOSITE,
             AllianceSeating.ADJACENT,
@@ -248,8 +254,10 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         player_name: str,
         kind: PickKind,
         acting_user_id: int,
+        *,
+        allow_unjoined: bool = False,
     ) -> tuple[Game, int]:
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
         rewound = await self.repository.undo_pick(game, player_name, kind)
         return await self._required_game(game.id), rewound
 
@@ -293,9 +301,15 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         return await asyncio.to_thread(self.renderer.render_board, board)
 
     @staticmethod
-    def _require_controller(game: Game, user_id: int | None) -> None:
-        if user_id is not None and not any(
-            player.telegram_user_id == user_id for player in game.players
+    def _require_controller(
+        game: Game, user_id: int | None, allow_unjoined: bool = False
+    ) -> None:
+        if (
+            user_id is not None
+            and not allow_unjoined
+            and not any(
+                player.telegram_user_id == user_id for player in game.players
+            )
         ):
             raise ValueError("Only joined players can control this setup")
 

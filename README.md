@@ -183,9 +183,11 @@ the VM later also starts TIBot when the service is enabled.
 ## Telegram usage
 
 In a Telegram group, `/setup` opens the persistent setup wizard. Players join through its inline
-buttons; `/addplayer NAME` creates an offline seat and `/addplayer @handle` creates a seat that the
-matching user can claim by joining. A joined player can use `/removeplayer NAME` to remove an exact
-case-insensitive name while the roster is open. `/claim NAME` explicitly claims a placeholder.
+buttons; any group member can use `/addplayer NAME` to create an offline seat and `/addplayer @handle`
+to create a seat that the matching user can claim by joining. A joined player or chat administrator
+can use `/removeplayer NAME` to remove an exact case-insensitive name while the roster is open. `/claim NAME`
+explicitly claims a placeholder. Draft controls and generation require either a joined player or a
+Telegram chat administrator.
 
 For 4, 6, or 8 participants, the roster offers **Classic singles mode** and **Alliance mode**.
 Alliance mode pairs players randomly or manually, then supports free, opposite, or adjacent seating.

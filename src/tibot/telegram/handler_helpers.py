@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import html
 
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import BufferedInputFile, CallbackQuery, LinkPreviewOptions, Message
 
 from tibot.application.service import GameService
@@ -73,6 +74,8 @@ async def _apply_setup_action(
     data: SetupCallback,
     game: Game,
     service: GameService,
+    *,
+    allow_unjoined: bool = False,
 ) -> Game:
     user = query.from_user
     if data.action == "join":
@@ -92,7 +95,9 @@ async def _apply_setup_action(
             step, value = data.value.split("|", 1)
         except ValueError as exc:
             raise ValueError("Invalid alliance choice") from exc
-        return await service.alliance_pick(game, step, value, user.id)
+        return await service.alliance_pick(
+            game, step, value, user.id, allow_unjoined=allow_unjoined
+        )
     if data.action in {kind.value for kind in PickKind}:
         return await service.pick(
             game,
@@ -100,8 +105,9 @@ async def _apply_setup_action(
             data.value,
             user.id,
             user.username,
+            allow_unjoined=allow_unjoined,
         )
-    if not _joined(game, user.id):
+    if not allow_unjoined and not _joined(game, user.id):
         raise ValueError("Join the setup before controlling it")
     if data.action == "generate":
         return await service.generate(game)
@@ -110,9 +116,11 @@ async def _apply_setup_action(
     if data.action == "reroll":
         return await service.reroll(game)
     if data.action == "start":
-        return await service.confirm_start(game, user.id)
+        return await service.confirm_start(game, user.id, allow_unjoined=allow_unjoined)
     if data.action == "undo_last":
-        updated, _, _ = await service.undo_last_choice(game, user.id)
+        updated, _, _ = await service.undo_last_choice(
+            game, user.id, allow_unjoined=allow_unjoined
+        )
         return updated
     if data.action == "cancel":
         await service.repository.cancel(game)
@@ -401,6 +409,18 @@ def _joined(game: Game, user_id: int) -> bool:
     return any(player.telegram_user_id == user_id for player in game.players)
 
 
+async def _chat_admin(bot: Bot, chat_id: int, user_id: int) -> bool:
+    try:
+        member = await bot.get_chat_member(chat_id, user_id)
+    except TelegramAPIError:
+        return False
+    return member.status in {"administrator", "creator"}
+
+
+async def _can_control(game: Game, bot: Bot, chat_id: int, user_id: int) -> bool:
+    return _joined(game, user_id) or await _chat_admin(bot, chat_id, user_id)
+
+
 def _message_user(message: Message):  # type: ignore[no-untyped-def]
     if message.from_user is None:
         raise ValueError("This command requires a Telegram user")
@@ -413,8 +433,8 @@ async def _controlled_roster(message: Message, service: GameService) -> Game | N
         await message.answer("Start or resume a roster first with /setup.")
         return None
     user = _message_user(message)
-    if not _joined(game, user.id):
-        await message.answer("Join the setup before controlling it.")
+    if not await _can_control(game, message.bot, message.chat.id, user.id):
+        await message.answer("Join the setup or use a chat-admin account to control it.")
         return None
     return game
 

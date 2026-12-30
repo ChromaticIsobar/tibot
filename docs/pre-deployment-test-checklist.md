@@ -176,8 +176,8 @@ client rendering, or the deployed service.
    `/alliancename "Alice Example" "Bob Example" The Alliance`. Confirm the named recap uses
    `The Alliance: Alice Example & Bob Example` without quotation marks.
 2. Repeat pairing once with **Random pairs** and once with **Manual pairs**. Confirm that any
-   joined user can press pairing controls and that the accountability text changes only according
-   to team membership and whether the team has a name.
+   joined user or chat administrator can press pairing controls and that the accountability text
+   changes only according to team membership and whether the team has a name.
 3. Run a free-seating slices draft. Confirm the draft is player-by-player, follows snake order,
    and allows each player to choose faction, slice, and seat.
 4. Run an opposite-seating whole-board draft. Confirm the draft is pair-by-pair: choose opposite
@@ -199,12 +199,15 @@ client rendering, or the deployed service.
    and missing arguments. Confirm each error is clear and the setup remains unchanged.
 3. Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
    slice, and seat. Confirm dependent choices are rewound in order.
-4. Press an old inline button after another action and press the same current button twice. Confirm
+4. As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
+   one draft pick, **Undo last choice**, and **Start**. Confirm each succeeds; repeat as a normal
+   non-joined member and confirm each control is rejected.
+5. Press an old inline button after another action and press the same current button twice. Confirm
    stale and duplicate presses are rejected and only one choice is recorded.
-5. Start a second generation while the first is running. Confirm the older result cannot replace
+6. Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state.
-6. Try an 8-player Alliance roster and confirm the bot reports unsupported 8-player geometry
+7. Try an 8-player Alliance roster and confirm the bot reports unsupported 8-player geometry
    instead of attempting generation.
 
 ### 7.6 Deployment smoke test

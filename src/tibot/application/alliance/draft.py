@@ -220,7 +220,13 @@ class AllianceDraftMixin:
             break
 
     async def alliance_pick(
-        self, game: Game, step: str, value: str, acting_user_id: int
+        self,
+        game: Game,
+        step: str,
+        value: str,
+        acting_user_id: int,
+        *,
+        allow_unjoined: bool = False,
     ) -> Game:
         if game.status is not GameStatus.DRAFTING or game.alliance is None:
             raise ValueError("Alliance draft is not active")
@@ -235,7 +241,10 @@ class AllianceDraftMixin:
             raise ValueError("Draft is already complete")
         turn = alliance.turns[alliance.turn_index]
         pair = next(pair for pair in alliance.pairs if pair.id == int(turn["pair_id"]))
-        if not any(player.telegram_user_id == acting_user_id for player in game.players):
+        if (
+            not allow_unjoined
+            and not any(player.telegram_user_id == acting_user_id for player in game.players)
+        ):
             raise ValueError("Join the setup before controlling it")
         values = alliance.draft_values.setdefault(str(pair.id), {})
         base_steps, mapping_steps = self._alliance_pair_steps(alliance, pair.id)
