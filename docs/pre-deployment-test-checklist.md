@@ -25,7 +25,7 @@ Status:
 - [x] Concurrent duplicate-press and active-draft restart/resume coverage
 - [x] Telegram view tests for faction links, spoilers, recap text, keyboards, and choice logs
 - [x] Command argument parsing and Advanced roster keyboard coverage
-- [ ] Docker image build and in-container smoke test (requires a running Docker engine)
+- [x] Docker image build, Compose validation, and in-container smoke test
 
 ## 1. Classic slices
 
