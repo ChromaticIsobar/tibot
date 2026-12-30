@@ -400,7 +400,7 @@ def create_router(service: GameService) -> Router:
                     allow_unjoined=is_admin,
                 )
             publish_board = callback_data.action in {
-                "generate", "reroll", "alliance_begin"
+                "generate", "board_only", "reroll", "alliance_begin"
             }
             if callback_data.action == "undo_last" and isinstance(query.message, Message):
                 await query.message.answer("The last draft choice was undone.")
