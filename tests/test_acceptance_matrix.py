@@ -282,3 +282,169 @@ async def test_roster_commands_select_active_players_and_apply_generation_overri
     assert len(generated.setup.factions) == 7
     assert len(generated.setup.slices) == 5
     await repository.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "preferred_order",
+    (
+        (PickKind.FACTION, PickKind.SLICE, PickKind.SEAT),
+        (PickKind.SLICE, PickKind.SEAT, PickKind.FACTION),
+        (PickKind.SEAT, PickKind.FACTION, PickKind.SLICE),
+    ),
+)
+async def test_classic_slice_draft_accepts_component_types_in_different_orders(
+    tmp_path: Path,
+    preferred_order: tuple[PickKind, ...],
+) -> None:
+    repository, service = await _service(
+        tmp_path / ("order-" + "-".join(item.value for item in preferred_order) + ".db")
+    )
+    game = await _roster(service, 3, GameMode.MILTY)
+    game = await service.generate(game, seed=50_100)
+
+    while True:
+        draft = await repository.get_draft(game.id)
+        if draft.complete:
+            break
+        player = next(item for item in game.players if item.id == draft.current_player_id)
+        current = {
+            PickKind.FACTION: player.faction,
+            PickKind.SLICE: player.slice_id,
+            PickKind.SEAT: player.seat,
+        }
+        selected_kind = None
+        option = None
+        for kind in preferred_order:
+            if current[kind] is None:
+                available = await repository.available_options(game.id, kind)
+                if available:
+                    selected_kind = kind
+                    option = available[0]
+                    break
+        assert selected_kind is not None and option is not None
+        game = await service.pick(game, selected_kind, option, game.created_by)
+
+    assert all(player.faction and player.slice_id and player.seat for player in game.players)
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_adjacent_seating_rejects_invalid_seats_and_preserves_matching(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "adjacent-invalid.db")
+    game = await _roster(service, 4, GameMode.WHOLE_BOARD)
+    game = await service.begin_alliance(game, seed=50_200)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, AllianceSeating.ADJACENT)
+
+    options = await service.alliance_options(game)
+    assert "seat1" in options
+    with pytest.raises(ValueError, match="first seat"):
+        await service.alliance_pick(game, "seat1", "0", game.created_by)
+
+    first = options["seat1"][0]
+    game = await service.alliance_pick(game, "seat1", first, game.created_by)
+    options = await service.alliance_options(game)
+    while "seat2" not in options:
+        step = next(step for step, values in options.items() if values)
+        game = await service.alliance_pick(game, step, options[step][0], game.created_by)
+        options = await service.alliance_options(game)
+    assert "seat2" in options
+    pair_id = int(game.alliance.turns[game.alliance.turn_index]["pair_id"])
+    first_seat = int(game.alliance.draft_values[str(pair_id)]["seat1"])
+    invalid_second = next(
+        seat
+        for seat in range(1, len(game.players) + 1)
+        if seat != first_seat
+        and abs(seat - first_seat) not in {1, len(game.players) - 1}
+    )
+    with pytest.raises(ValueError, match="adjacent"):
+        await service.alliance_pick(game, "seat2", str(invalid_second), game.created_by)
+    assert options["seat2"]
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_pair_undo_restores_component_options_and_mapping_state(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "alliance-undo.db")
+    game = await _roster(service, 4, GameMode.WHOLE_BOARD)
+    game = await service.begin_alliance(game, seed=50_300)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
+
+    options = await service.alliance_options(game)
+    seat_pair = options["seat_pair"][0]
+    game = await service.alliance_pick(game, "seat_pair", seat_pair, game.created_by)
+    game, _, _ = await service.undo_last_choice(game, game.created_by)
+    assert seat_pair in (await service.alliance_options(game))["seat_pair"]
+
+    game = await service.alliance_pick(game, "seat_pair", seat_pair, game.created_by)
+    while game.alliance is not None and not game.alliance.complete:
+        options = await service.alliance_options(game)
+        step = next(step for step, values in options.items() if values)
+        game = await service.alliance_pick(game, step, options[step][0], game.created_by)
+    assert game.alliance is not None and game.alliance.complete
+
+    game, _, _ = await service.undo_last_choice(game, game.created_by)
+    assert game.alliance is not None and not game.alliance.complete
+    assert any(player.faction is None or player.seat is None for player in game.players)
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_pairing_resumes_after_repository_restart(tmp_path: Path) -> None:
+    path = tmp_path / "pairing-restart.db"
+    repository, service = await _service(path)
+    game = await _roster(service, 4, GameMode.WHOLE_BOARD)
+    game = await service.begin_alliance(game, seed=50_400)
+    game = await service.choose_alliance_method(game, "manual")
+    first_id = game.players[0].id
+    assert first_id is not None
+    game = await service.choose_alliance_member(game, first_id)
+    await repository.close()
+
+    repository, service = await _service(path)
+    resumed = await repository.get_active(game.chat_id)
+    assert resumed is not None and resumed.status is GameStatus.PAIRING
+    assert resumed.alliance is not None and resumed.alliance.pending_player_id == first_id
+    second_id = resumed.players[1].id
+    assert second_id is not None
+    resumed = await service.choose_alliance_member(resumed, second_id)
+    assert resumed.alliance is not None and len(resumed.alliance.pairs) == 1
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_generations_leave_one_authoritative_result(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "concurrent-generation.db")
+    game = await _roster(service, 3, GameMode.WHOLE_BOARD)
+    results = await asyncio.gather(
+        service.generate(game, seed=50_501),
+        service.generate(game, seed=50_502),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(result, Game) for result in results) == 1
+    assert sum(isinstance(result, ConflictError) for result in results) == 1
+    active = await repository.get_active(game.chat_id)
+    assert active is not None and active.setup is not None
+    assert active.setup.seed in {50_501, 50_502}
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_deleted_database_recreates_clean_schema(tmp_path: Path) -> None:
+    path = tmp_path / "deleted.db"
+    repository, _ = await _service(path)
+    await repository.close()
+    path.unlink()
+
+    repository, _ = await _service(path)
+    assert await repository.get_latest(12345) is None
+    cursor = await repository.connection.execute("SELECT MAX(version) FROM schema_versions")
+    version = await cursor.fetchone()
+    assert version is not None and version[0] >= 2
+    await repository.close()
