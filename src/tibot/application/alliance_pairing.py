@@ -1,0 +1,207 @@
+"""Alliance roster pairing and team naming workflow."""
+
+from __future__ import annotations
+
+import asyncio
+import secrets
+from random import Random
+
+from tibot.domain.models import (
+    AlliancePair,
+    AllianceState,
+    Game,
+    GameMode,
+    GameStatus,
+    Player,
+)
+
+
+class AlliancePairingMixin:
+    async def begin_alliance(
+        self,
+        game: Game,
+        seed: int | None = None,
+        faction_count: int | None = None,
+        slice_count: int | None = None,
+    ) -> Game:
+        self._require_controller(game, None)
+        count = len(game.players)
+        if count not in (4, 6, 8):
+            raise ValueError("Alliance mode requires 4, 6, or 8 players")
+        if count > 6:
+            raise ValueError("8-player generation is not available yet")
+        if game.mode is GameMode.MILTY:
+            setup = await asyncio.to_thread(
+                self.generator.milty,
+                [int(player.id) for player in game.players if player.id is not None],
+                seed,
+                faction_count,
+                slice_count,
+            )
+        else:
+            setup = await asyncio.to_thread(
+                self.generator.whole_board,
+                [int(player.id) for player in game.players if player.id is not None],
+                seed,
+                faction_count,
+            )
+        alliance = game.alliance or AllianceState(stage="method", seed=secrets.randbits(63))
+        alliance.stage = "method"
+        alliance.method = None
+        alliance.seating = None
+        alliance.pairs = []
+        alliance.pending_player_id = None
+        alliance.turns = []
+        alliance.turn_index = 0
+        alliance.draft_values = {}
+        generated = await self.repository.save_generation(
+            game, setup, GameStatus.PAIRING
+        )
+        return await self.repository.save_alliance(
+            generated, alliance, status=GameStatus.PAIRING
+        )
+
+    async def choose_alliance_method(self, game: Game, method: str) -> Game:
+        if game.status is not GameStatus.PAIRING or game.alliance is None:
+            raise ValueError("Alliance pairing is not active")
+        if method not in {"random", "manual"}:
+            raise ValueError("Unknown alliance pairing method")
+        alliance = game.alliance
+        alliance.method = method
+        if method == "random":
+            ids = [int(player.id) for player in game.players if player.id is not None]
+            Random(alliance.seed).shuffle(ids)
+            alliance.pairs = [
+                AlliancePair(
+                    index + 1,
+                    (ids[index], ids[index + 1]),
+                    alliance.pending_names.get(
+                        self._pair_key(ids[index], ids[index + 1])
+                    ),
+                )
+                for index in range(0, len(ids), 2)
+            ]
+            alliance.stage = "seating"
+        else:
+            alliance.stage = "pairing"
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus.PAIRING,
+            action=(None, 0, "pairing_method", method, None),
+        )
+
+    async def choose_alliance_member(self, game: Game, player_id: int) -> Game:
+        if game.alliance is None or game.alliance.stage != "pairing":
+            raise ValueError("Manual alliance pairing is not active")
+        if any(player_id in pair.player_ids for pair in game.alliance.pairs):
+            raise ValueError("That player is already in a team")
+        alliance = game.alliance
+        if alliance.pending_player_id is None:
+            alliance.pending_player_id = player_id
+        else:
+            if alliance.pending_player_id == player_id:
+                raise ValueError("Choose a different player for the team")
+            pair_id = len(alliance.pairs) + 1
+            alliance.pairs.append(
+                AlliancePair(
+                    pair_id,
+                    (alliance.pending_player_id, player_id),
+                    alliance.pending_names.get(
+                        self._pair_key(alliance.pending_player_id, player_id)
+                    ),
+                )
+            )
+            alliance.pending_player_id = None
+            if len(alliance.pairs) * 2 == len(game.players):
+                alliance.stage = "seating"
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus.PAIRING,
+            action=(
+                alliance.pairs[-1].id if alliance.pairs else None,
+                len(alliance.pairs),
+                "pair_member",
+                str(player_id),
+                None,
+            ),
+        )
+
+    @staticmethod
+    def _pair_key(first: int, second: int) -> str:
+        return ":".join(str(item) for item in sorted((first, second)))
+
+    async def name_alliance(
+        self, game: Game, first: str, second: str, name: str
+    ) -> Game:
+        if game.status not in {GameStatus.ROSTER, GameStatus.PAIRING, GameStatus.DRAFTING}:
+            raise ValueError("There is no active alliance setup")
+        def resolve(reference: str) -> Player:
+            wanted = reference.strip().removeprefix("@").casefold()
+            matches = [
+                player for player in game.players
+                if wanted in {
+                    player.display_name.strip().removeprefix("@").casefold(),
+                    (player.telegram_username or "").strip().removeprefix("@").casefold(),
+                }
+            ]
+            if len(matches) != 1:
+                raise ValueError(f"User reference must match exactly one player: {reference}")
+            return matches[0]
+        first_player = resolve(first)
+        second_player = resolve(second)
+        if (
+            first_player.id is None
+            or second_player.id is None
+            or first_player.id == second_player.id
+        ):
+            raise ValueError("A team needs two different players")
+        normalized = name.strip()
+        if not normalized or len(normalized) > 60:
+            raise ValueError("Team names must contain 1 to 60 characters")
+        alliance = game.alliance or AllianceState(stage="method", seed=secrets.randbits(63))
+        key = self._pair_key(first_player.id, second_player.id)
+        pair = next(
+            (
+                item
+                for item in alliance.pairs
+                if set(item.player_ids) == {first_player.id, second_player.id}
+            ),
+            None,
+        )
+        if pair is None:
+            if any(
+                pending.casefold() == normalized.casefold()
+                for pending in alliance.pending_names.values()
+            ) or any(
+                item.name
+                and item.name.casefold() == normalized.casefold()
+                for item in alliance.pairs
+            ):
+                raise ValueError("That team name is already in use")
+            alliance.pending_names[key] = normalized
+        else:
+            if any(
+                item.id != pair.id
+                and item.name
+                and item.name.casefold() == normalized.casefold()
+                for item in alliance.pairs
+            ):
+                raise ValueError("That team name is already in use")
+            pair.name = normalized
+        if game.alliance is None:
+            game.alliance = alliance
+        return await self.repository.save_alliance(
+            game,
+            alliance,
+            status=GameStatus(game.status),
+            action=(
+                pair.id if pair else None,
+                alliance.turn_index,
+                "team_name",
+                normalized,
+                None,
+            ),
+        )
+
