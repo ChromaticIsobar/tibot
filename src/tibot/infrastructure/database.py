@@ -466,6 +466,8 @@ class GameRepository:
             await self.connection.execute(SQL["reset_player_picks"], (game.id,))
             await self.connection.execute(SQL["clear_draft_picks"], (game.id,))
             await self.connection.execute(SQL["clear_options"], (game.id,))
+            await self.connection.execute(SQL["clear_alliance_pairs"], (game.id,))
+            await self.connection.execute(SQL["clear_alliance_actions"], (game.id,))
             await self.connection.commit()
         updated = await self.get_game(game.id)
         assert updated is not None

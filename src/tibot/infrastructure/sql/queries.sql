@@ -187,7 +187,11 @@ DELETE FROM draft_picks WHERE game_id=?;
 
 -- name: reset_completed_game
 UPDATE games SET status='roster', revision=revision+1, draft_order_json=NULL,
-draft_pick_index=0 WHERE id=? AND revision=? AND status='complete';
+draft_pick_index=0, alliance_json=NULL
+WHERE id=? AND revision=? AND status='complete';
+
+-- name: clear_alliance_actions
+DELETE FROM alliance_actions WHERE game_id=?;
 
 -- name: healthcheck
 SELECT version FROM schema_versions ORDER BY version DESC LIMIT 1;

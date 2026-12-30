@@ -476,6 +476,30 @@ async def test_whole_board_can_complete_without_a_draft(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
+async def test_reroll_completed_alliance_clears_old_assignments(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "alliance-reroll.db")
+    game = await service.begin(-501, 1, "One", "one", GameMode.WHOLE_BOARD)
+    for name in ("Two", "Three", "Four"):
+        game = await service.add_placeholder(game, name)
+    game = await service.begin_alliance(game, seed=301)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
+    while game.alliance is not None and not game.alliance.complete:
+        options = await service.alliance_options(game)
+        step = next(step for step, values in options.items() if values)
+        game = await service.alliance_pick(game, step, options[step][0], 1)
+    completed = await service.confirm_start(game, 1)
+    rerolled = await service.reroll(completed)
+
+    assert rerolled.status is GameStatus.DRAFTING
+    assert rerolled.alliance is None
+    assert all(player.faction is None and player.seat is None for player in rerolled.players)
+    draft = await repository.get_draft(rerolled.id)
+    assert not draft.complete
+    await repository.close()
+
+
+@pytest.mark.asyncio
 async def test_new_setup_rejects_superseded_generation(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "replacement.db")
     old = await service.begin(-600, 1, "One", "one", GameMode.MILTY)
