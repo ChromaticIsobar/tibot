@@ -194,9 +194,10 @@ verified.
 
 ### 7.4 Alliance mode
 
-- [ ] **7.4.1** Create a 4-player Alliance roster and verify team naming with
-      `/alliancename "Alice Example" "Bob Example" The Alliance` before and after pairing. Confirm
-      the recap uses `The Alliance: Alice Example & Bob Example` without quotation marks.
+- [ ] **7.4.1** Create a 4-player Alliance roster, assign pairs, and verify team naming with
+      `/alliancename "The Alliance"` and `/alliancename @alice "The Alliance"`. Confirm naming
+      before pairs are assigned, unknown members, and members of different teams are rejected;
+      confirm the recap uses `The Alliance: Alice Example & Bob Example` without quotation marks.
 - [ ] **7.4.2** Test **Random pairs** once and **Manual pairs** once. Confirm duplicate members and
       duplicate team names are rejected, and that joined users and chat administrators can press
       pairing controls. Check the two team-accountability message criteria: membership and name.
@@ -223,7 +224,8 @@ only when an exhaustive release rehearsal is desired.
 1. In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
    `/choice` with blank lines, and `/die 6`. Check the returned values and spoiler-hidden seeds.
 2. Exercise `/removeplayer`, `/claim`, and `/alliancename` with an unknown name, an ambiguous name,
-   and missing arguments. Confirm each error is clear and the setup remains unchanged.
+   missing arguments, a pre-pairing team name, and a member from a different team. Confirm each
+   error is clear and the setup remains unchanged.
 3. Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
    slice, and seat. Confirm dependent choices are rewound in order.
 4. As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,

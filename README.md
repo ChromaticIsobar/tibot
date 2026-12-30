@@ -191,12 +191,17 @@ Telegram chat administrator.
 
 For 4, 6, or 8 participants, the roster offers **Classic singles mode** and **Alliance mode**.
 Alliance mode pairs players randomly or manually, then supports free, opposite, or adjacent seating.
-Name a team at any point with:
+After pairs have been assigned, name a team with:
 
 ```text
-/alliancename @alice @bob The Alliance
-/alliancename "Alice Example" "Bob Example" The Alliance
+/alliancename "The Alliance"           # name the sender's assigned team
+/alliancename @alice "The Alliance"    # name the team containing Alice
 ```
+
+Both forms require the alliance pairs to have already been assigned. The command rejects
+unknown members, members of different teams, and attempts to name a team before pairing. The
+explicit `/alliancename USER_A USER_B TEAM` form is also accepted after pairing when both users
+identify the same team.
 
 Eight-player rosters and pairing are supported, but generation currently reports that 8-player
 geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator is added.
