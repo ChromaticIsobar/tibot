@@ -675,7 +675,12 @@ def _alliance_pick_log_text(
         "faction_map": "faction-to-seat assignment",
         "slice_map": "slice-to-seat assignment",
     }.get(step, step)
-    rendered_choice = faction_link(value) if step.startswith("faction") else html.escape(choice)
+    if step in {"faction1", "faction2"}:
+        rendered_choice = faction_link(value)
+    elif step in {"faction_map", "slice_map"}:
+        rendered_choice = _alliance_mapping_log_text(game, pair_id, step, value)
+    else:
+        rendered_choice = html.escape(choice)
     member_of_team = any(member.telegram_user_id == actor_id for member in members)
     if pair.name:
         team = html.escape(pair.name)
@@ -696,6 +701,36 @@ def _alliance_pick_log_text(
     return (
         f"<b>{actor}</b> chose {action} for {team_members}'s team: "
         f"<b>{rendered_choice}</b>."
+    )
+
+
+def _alliance_mapping_log_text(
+    game: Game, pair_id: int, step: str, value: str
+) -> str:
+    if game.alliance is None:
+        return html.escape(value)
+    values = game.alliance.draft_values.get(str(pair_id), {})
+    if "seat_pair" in values:
+        seats = [int(item) for item in str(values["seat_pair"]).split("-")]
+    elif "seat1" in values and "seat2" in values:
+        seats = [int(str(values["seat1"])), int(str(values["seat2"]))]
+    else:
+        return html.escape(value)
+    if step == "faction_map":
+        assignments = [
+            faction_link(str(values["faction1"])),
+            faction_link(str(values["faction2"])),
+        ]
+    else:
+        assignments = [
+            f"Slice {html.escape(str(values['slice1']))}",
+            f"Slice {html.escape(str(values['slice2']))}",
+        ]
+    if value == "swap":
+        assignments.reverse()
+    return " / ".join(
+        f"Seat {seat}: {assignment}"
+        for seat, assignment in zip(seats, assignments, strict=True)
     )
 
 

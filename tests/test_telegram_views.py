@@ -159,6 +159,25 @@ def test_alliance_pick_log_uses_team_membership_and_name() -> None:
     )
 
 
+def test_alliance_mapping_pick_log_does_not_link_same_as_a_faction() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice", telegram_user_id=10), Player(2, "Bob")]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-4",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    text = _alliance_pick_log_text(game, 1, "faction_map", "same", "Alice", 10)
+    assert "Seat 1:" in text
+    assert "The_Xxcha_Kingdom" in text
+    assert "same" not in text
+
+
 def test_game_text_uses_member_names_for_unnamed_team() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
