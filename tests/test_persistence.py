@@ -161,9 +161,14 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     game = await service.alliance_pick(game, "faction1", first_options["faction1"][0], 1)
 
     while game.alliance is not None and not game.alliance.complete:
-        turn = game.alliance.turns[game.alliance.turn_index]
-        step = str(turn["step"])
         options = await service.alliance_options(game)
+        assert any(options.values()), (
+            game.alliance.turn_index,
+            game.alliance.turns,
+            game.alliance.draft_values,
+            game.alliance.turns[game.alliance.turn_index]["pair_id"],
+        )
+        step = next(step for step, values in options.items() if values)
         game = await service.alliance_pick(game, step, options[step][0], 1)
 
     assert game.alliance is not None and game.alliance.complete
@@ -205,10 +210,13 @@ async def test_alliance_adjacent_slice_draft_constrains_and_maps_choices(
     game = await service.choose_alliance_method(game, "random")
     game = await service.choose_alliance_seating(game, AllianceSeating.ADJACENT)
     while game.alliance is not None and not game.alliance.complete:
-        turn = game.alliance.turns[game.alliance.turn_index]
-        step = str(turn["step"])
         options = await service.alliance_options(game)
-        assert options[step], (step, game.alliance.turn_index, game.alliance.draft_values)
+        assert any(options.values()), (
+            game.alliance.turn_index,
+            game.alliance.turns,
+            game.alliance.draft_values,
+        )
+        step = next(step for step, values in options.items() if values)
         game = await service.alliance_pick(game, step, options[step][0], 1)
 
     assert game.alliance is not None and game.alliance.complete

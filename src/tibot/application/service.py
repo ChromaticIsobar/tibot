@@ -318,26 +318,46 @@ class GameService:
     async def alliance_options(self, game: Game) -> dict[str, list[str]]:
         if game.alliance is None or game.alliance.complete:
             return {}
+        self._advance_alliance_turn(game)
+        if game.alliance.complete:
+            return {}
         turn = game.alliance.turns[game.alliance.turn_index]
         pair = next(item for item in game.alliance.pairs if item.id == int(turn["pair_id"]))
         values = game.alliance.draft_values.setdefault(str(pair.id), {})
-        steps = [
-            str(item["step"])
-            for item in game.alliance.turns
-            if int(item["pair_id"]) == pair.id
-        ]
-        base_steps = [step for step in steps if not step.endswith("_map")]
+        steps = self._alliance_pair_steps(game.alliance, pair.id)
+        base_steps = steps[0]
+        mapping_steps = steps[1]
         missing = [step for step in base_steps if step not in values]
         if missing:
             options: dict[str, list[str]] = {}
             for step in missing:
                 options[step] = await self._alliance_step_options(game, pair, step, values)
             return options
-        mapping = next(
-            (step for step in steps if step.endswith("_map") and step not in values),
-            None,
-        )
+        mapping = next((step for step in mapping_steps if step not in values), None)
         return {mapping: ["same", "swap"]} if mapping else {}
+
+    @staticmethod
+    def _alliance_pair_steps(
+        alliance: AllianceState, pair_id: int
+    ) -> tuple[list[str], list[str]]:
+        entries = [
+            item for item in alliance.turns if int(item["pair_id"]) == pair_id
+        ]
+        component_entry = next(
+            (item for item in entries if item.get("step") == "components"), None
+        )
+        if component_entry is not None:
+            base = [str(step) for step in component_entry.get("components", [])]
+            mapping = [
+                str(item["step"])
+                for item in entries
+                if str(item["step"]).endswith("_map")
+            ]
+            return base, mapping
+        steps = [str(item["step"]) for item in entries]
+        return [step for step in steps if not step.endswith("_map")], [
+            step for step in steps if step.endswith("_map")
+        ]
 
     async def _alliance_step_options(
         self,
@@ -349,7 +369,7 @@ class GameService:
         if step == "seat_pair":
             count = len(game.players)
             opposite = {(1, 3), (2, 4)} if count == 4 else {(1, 4), (2, 5), (3, 6)}
-            used = {player.seat for player in game.players if player.seat is not None}
+            used = self._reserved_seats(game, pair.id)
             return [
                 f"{a}-{b}" for a, b in sorted(opposite)
                 if a not in used and b not in used
@@ -364,7 +384,7 @@ class GameService:
             if "seat1" not in values:
                 return []
             first = int(str(values["seat1"]))
-            used = {player.seat for player in game.players if player.seat is not None}
+            used = self._reserved_seats(game, pair.id)
             return [
                 str(seat)
                 for seat in range(1, len(game.players) + 1)
@@ -414,22 +434,50 @@ class GameService:
         )
 
     def _alliance_turns(self, game: Game, seating: AllianceSeating) -> list[dict[str, object]]:
-        steps = (
-            ["seat_pair", "faction1", "faction2", "faction_map"]
+        component_steps = (
+            ["seat_pair", "faction1", "faction2"]
             if seating is AllianceSeating.OPPOSITE
-            else ["seat1", "seat2", "faction1", "faction2", "faction_map"]
+            else ["seat1", "seat2", "faction1", "faction2"]
         )
         if game.mode is GameMode.MILTY:
-            insert_at = 3 if seating is AllianceSeating.OPPOSITE else 4
-            steps[insert_at:insert_at] = ["slice1", "slice2"]
-            steps.extend(["slice_map"])
+            component_steps.extend(["slice1", "slice2"])
+        mapping_steps = ["faction_map"]
+        if game.mode is GameMode.MILTY:
+            mapping_steps.append("slice_map")
         order = list(game.alliance.pairs if game.alliance else [])
         rng = Random(game.alliance.seed if game.alliance else 0)
         rng.shuffle(order)
         turns: list[dict[str, object]] = []
-        for pair in order:
-            turns.extend({"pair_id": pair.id, "step": step} for step in steps)
+        for round_index in range(len(component_steps)):
+            snake = order if round_index % 2 == 0 else list(reversed(order))
+            turns.extend(
+                {
+                    "pair_id": pair.id,
+                    "step": "components",
+                    "components": component_steps,
+                }
+                for pair in snake
+            )
+        for round_index, step in enumerate(mapping_steps, start=len(component_steps)):
+            snake = order if round_index % 2 == 0 else list(reversed(order))
+            turns.extend({"pair_id": pair.id, "step": step} for pair in snake)
         return turns
+
+    def _advance_alliance_turn(self, game: Game) -> None:
+        alliance = game.alliance
+        if alliance is None:
+            return
+        while alliance.turn_index < len(alliance.turns):
+            turn = alliance.turns[alliance.turn_index]
+            pair_id = int(turn["pair_id"])
+            values = alliance.draft_values.setdefault(str(pair_id), {})
+            base_steps, _ = self._alliance_pair_steps(alliance, pair_id)
+            if turn.get("step") == "components" and all(
+                step in values for step in base_steps
+            ):
+                alliance.turn_index += 1
+                continue
+            break
 
     async def alliance_pick(
         self, game: Game, step: str, value: str, acting_user_id: int
@@ -441,43 +489,33 @@ class GameService:
             raise ValueError("Free seating uses individual draft buttons")
         if alliance.complete:
             raise ValueError("Draft is already complete")
+        self._advance_alliance_turn(game)
+        if alliance.complete:
+            raise ValueError("Draft is already complete")
         turn = alliance.turns[alliance.turn_index]
         pair = next(pair for pair in alliance.pairs if pair.id == int(turn["pair_id"]))
         if not any(player.telegram_user_id == acting_user_id for player in game.players):
             raise ValueError("Join the setup before controlling it")
         values = alliance.draft_values.setdefault(str(pair.id), {})
-        pair_steps = [
-            str(item["step"])
-            for item in alliance.turns
-            if int(item["pair_id"]) == pair.id
-        ]
-        if step not in pair_steps or step in values:
+        base_steps, mapping_steps = self._alliance_pair_steps(alliance, pair.id)
+        if step not in base_steps + mapping_steps or step in values:
             raise ValueError("That choice is not currently active")
-        base_steps = [item for item in pair_steps if not item.endswith("_map")]
-        if step.endswith("_map") and any(item not in values for item in base_steps):
+        if step in mapping_steps and any(item not in values for item in base_steps):
             raise ValueError("Choose the team components before assigning them")
         await self._validate_alliance_step(game, pair, step, value, values)
         values[step] = value
-        if step.endswith("_map"):
-            alliance.turn_index += 1
-        elif all(item in values for item in base_steps):
-            alliance.turn_index = next(
-                index
-                for index, item in enumerate(alliance.turns)
-                if int(item["pair_id"]) == pair.id and str(item["step"]) not in values
-            )
-        else:
-            alliance.turn_index = next(
-                index
-                for index, item in enumerate(alliance.turns)
-                if int(item["pair_id"]) == pair.id
-                and str(item["step"]) in base_steps
-                and str(item["step"]) not in values
-            )
-        if step in {"faction_map", "slice_map"}:
+        current_turn_index = alliance.turn_index
+        alliance.turn_index += 1
+        self._advance_alliance_turn(game)
+        if step in mapping_steps:
             self._apply_alliance_mapping(game, pair, values, step)
         alliance.action_history.append(
-            {"pair_id": pair.id, "step": step, "value": value}
+            {
+                "pair_id": pair.id,
+                "step": step,
+                "value": value,
+                "turn_index": current_turn_index,
+            }
         )
         return await self.repository.save_alliance(
             game,
@@ -509,7 +547,7 @@ class GameService:
                 )
             ):
                 raise ValueError("Choose an opposite seat pair")
-            self._validate_available_seats(game, seats)
+            self._validate_available_seats(game, seats, pair.id)
         elif step == "seat1":
             seat = int(value)
             if not self._valid_first_adjacent_seat(game, seat, pair):
@@ -519,7 +557,7 @@ class GameService:
             seat2 = int(value)
             if not self._seats_adjacent(seat1, seat2, len(game.players)):
                 raise ValueError("The two team seats must be adjacent")
-            self._validate_available_seats(game, (seat1, seat2))
+            self._validate_available_seats(game, (seat1, seat2), pair.id)
             if not self._remaining_adjacent_matching(
                 game, {seat1, seat2}, pair.id
             ):
@@ -544,15 +582,32 @@ class GameService:
             raise ValueError("A team needs two different seats")
         return seats
 
-    def _validate_available_seats(self, game: Game, seats: tuple[int, int]) -> None:
-        used = {player.seat for player in game.players if player.seat is not None}
+    def _validate_available_seats(
+        self, game: Game, seats: tuple[int, int], pair_id: int | None = None
+    ) -> None:
+        used = self._reserved_seats(game, pair_id)
         if any(seat in used for seat in seats):
             raise ValueError("One of those seats is already taken")
+
+    def _reserved_seats(self, game: Game, pair_id: int | None = None) -> set[int]:
+        used = {int(player.seat) for player in game.players if player.seat is not None}
+        if game.alliance is None:
+            return used
+        for raw_pair_id, values in game.alliance.draft_values.items():
+            if pair_id is not None and int(raw_pair_id) == pair_id:
+                continue
+            if "seat_pair" in values:
+                used.update(self._parse_seats(str(values["seat_pair"])))
+            if "seat1" in values:
+                used.add(int(str(values["seat1"])))
+            if "seat2" in values:
+                used.add(int(str(values["seat2"])))
+        return used
 
     def _valid_first_adjacent_seat(self, game: Game, seat: int, pair: AlliancePair) -> bool:
         if seat < 1 or seat > len(game.players):
             return False
-        used = {player.seat for player in game.players if player.seat is not None}
+        used = self._reserved_seats(game, pair.id)
         if seat in used:
             return False
         for other in range(1, len(game.players) + 1):
@@ -570,11 +625,7 @@ class GameService:
     def _remaining_adjacent_matching(
         self, game: Game, selected: set[int], current_pair_id: int
     ) -> bool:
-        used = {
-            int(player.seat)
-            for player in game.players
-            if player.seat is not None
-        } | selected
+        used = self._reserved_seats(game, current_pair_id) | selected
         remaining_pairs = [
             pair
             for pair in (game.alliance.pairs if game.alliance else [])
@@ -584,6 +635,7 @@ class GameService:
                 for player in game.players
                 if player.id in pair.player_ids
             )
+            and not self._pair_seats_reserved(game, pair.id)
         ]
         available = [
             seat for seat in range(1, len(game.players) + 1) if seat not in used
@@ -603,6 +655,12 @@ class GameService:
             return False
 
         return match(0, tuple(available))
+
+    def _pair_seats_reserved(self, game: Game, pair_id: int) -> bool:
+        if game.alliance is None:
+            return False
+        values = game.alliance.draft_values.get(str(pair_id), {})
+        return "seat_pair" in values or {"seat1", "seat2"}.issubset(values)
 
     @staticmethod
     def _seats_adjacent(first: int, second: int, count: int) -> bool:
@@ -745,19 +803,7 @@ class GameService:
                     player.seat = None
                     if step == "slice_map":
                         player.slice_id = None
-            pair_turns = [
-                (index, str(item["step"]))
-                for index, item in enumerate(alliance.turns)
-                if int(item["pair_id"]) == pair.id
-            ]
-            base_steps = [item for _, item in pair_turns if not item.endswith("_map")]
-            if all(item in values for item in base_steps):
-                alliance.turn_index = next(
-                    (index for index, item in pair_turns if item not in values),
-                    pair_turns[-1][0] + 1,
-                )
-            else:
-                alliance.turn_index = pair_turns[0][0]
+            alliance.turn_index = int(previous.get("turn_index", alliance.turn_index))
             updated = await self.repository.save_alliance(
                 game, alliance, status=GameStatus.DRAFTING
             )
