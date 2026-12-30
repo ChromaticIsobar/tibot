@@ -241,9 +241,10 @@ or draft is active. The current setup remains resumable until a replacement mode
 it is archived atomically, and any older in-flight generation result is rejected as stale.
 
 During a draft, `/undo` rewinds the latest choice and can be repeated to walk backward through the
-persisted choice history. `/undo PLAYER NAME <faction|slice|seat>` instead rewinds the named choice.
-If newer choices exist, they are rewound as well so snake order remains valid; every restored option
-becomes available again and the recap returns to the affected turn.
+persisted choice history. `/undo PLAYER NAME` rewinds that player's latest choice, while
+`/undo PLAYER NAME <faction|slice|seat>` rewinds the named component. If newer choices exist, they
+are rewound as well so snake order remains valid; every restored option becomes available again and
+the recap returns to the affected turn.
 
 Examples for each targeted choice type:
 
@@ -251,6 +252,8 @@ Examples for each targeted choice type:
 /undo Alice faction
 /undo Bob Smith slice
 /undo Charlie seat
+/undo Alice
+/undo @alice
 ```
 
 After the final draft choice, the setup waits for confirmation instead of finalizing immediately.
