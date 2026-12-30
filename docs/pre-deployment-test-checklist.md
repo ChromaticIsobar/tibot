@@ -164,14 +164,14 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
       both matching-user and acting-for-another-user choice log phrasings.
 - [x] **7.2.4b** Repeat with 5 players. Confirm all six hyperlanes are present, and verify both
       matching-user and acting-for-another-user choice log phrasings.
-- [ ] **7.2.4c** Repeat with 6 players. Confirm the six-home layout and verify both matching-user
+- [x] **7.2.4c** Repeat with 6 players. Confirm the six-home layout and verify both matching-user
       and acting-for-another-user choice log phrasings.
 
 Notes: 2026-12-30, secondary Telegram test chat: 7.2.1–7.2.3 passed. Faction wiki links were
 clickable, but recap messages showed unwanted previews; fixed in `🐛 Disable wiki previews in recaps`.
 
 Note: The redundant empty slice board was removed and four-player even/odd slice previews were
-added. The 4- and 5-player walkthroughs are complete; the 6-player walkthrough remains open.
+added. The 4-, 5-, and 6-player walkthroughs are complete.
 
 ### 7.3 Classic whole board and board-only
 
