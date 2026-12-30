@@ -33,6 +33,7 @@ from tibot.telegram.handlers import (
     _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _send_alliance_pick_log,
     _send_game,
     _send_slices,
     _setup_choice_log,
@@ -240,6 +241,30 @@ def test_alliance_mapping_pick_log_does_not_link_same_as_a_faction() -> None:
     assert "Seat 1:" in text
     assert "The_Xxcha_Kingdom" in text
     assert "same" not in text
+
+
+@pytest.mark.asyncio
+async def test_alliance_pick_log_disables_faction_link_previews() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice", telegram_user_id=10), Player(2, "Bob")]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-4",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await _send_alliance_pick_log(
+        message, game, 1, "faction_map", "same", "Alice", 10
+    )
+
+    options = message.answer.await_args.kwargs["link_preview_options"]
+    assert options.is_disabled
 
 
 def test_game_text_uses_member_names_for_unnamed_team() -> None:

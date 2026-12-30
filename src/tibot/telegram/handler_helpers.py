@@ -257,7 +257,12 @@ async def _send_alliance_pick_log(
         actor_name,
         actor_id,
     )
-    await message.answer(text, parse_mode="HTML")
+    # Accountability logs keep faction links clickable without opening a preview.
+    await message.answer(
+        text,
+        parse_mode="HTML",
+        link_preview_options=_recap_link_preview(game),
+    )
 
 
 def _alliance_pick_log_text(
