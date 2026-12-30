@@ -176,6 +176,14 @@ def test_game_text_does_not_quote_named_team_recap() -> None:
     assert '- "TheBezt":' not in game_text(game)
 
 
+def test_alliance_recap_hides_draft_order_until_seating_is_chosen() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(pairs=[AlliancePair(1, (1, 2))])
+    assert "Draft order:" not in game_text(game)
+
+
 def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob"), Player(3, "Carol"), Player(4, "Dave")]

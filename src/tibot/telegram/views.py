@@ -84,7 +84,10 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
     if game.setup is not None:
         lines.extend(("", seed_line(game.setup.seed)))
         names = {player.id: player.display_name for player in game.players}
-        if game.setup.order:
+        show_draft_order = not (
+            game.alliance is not None and game.alliance.seating is None
+        )
+        if game.setup.order and show_draft_order:
             lines.extend(("", "Draft order:"))
             constrained = (
                 game.alliance is not None
