@@ -117,6 +117,8 @@ async def test_alliance_free_seating_completes_for_supported_counts_and_modes(
     game = await service.begin_alliance(game, seed=20_000 + count)
     game = await service.choose_alliance_method(game, "random")
     game = await service.choose_alliance_seating(game, AllianceSeating.FREE)
+    draft_order = (await repository.get_draft(game.id)).player_order
+    assert draft_order == tuple(game.setup.order if game.setup is not None else ())
 
     while True:
         draft = await repository.get_draft(game.id)

@@ -143,8 +143,11 @@ class AllianceDraftMixin:
         if game.alliance is None or game.alliance.stage != "seating":
             raise ValueError("Choose alliance pairs first")
         if seating is AllianceSeating.FREE:
-            ids = [int(player.id) for player in game.players if player.id is not None]
-            Random(game.alliance.seed).shuffle(ids)
+            ids = (
+                list(game.setup.order)
+                if game.setup is not None and game.setup.order
+                else [int(player.id) for player in game.players if player.id is not None]
+            )
             draft = DraftState(
                 tuple(ids),
                 (PickKind.FACTION, PickKind.SLICE, PickKind.SEAT)
