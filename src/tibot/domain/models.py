@@ -14,6 +14,7 @@ class GameMode(StrEnum):
 
 class GameStatus(StrEnum):
     ROSTER = "roster"
+    PAIRING = "pairing"
     DRAFTING = "drafting"
     COMPLETE = "complete"
     CANCELLED = "cancelled"
@@ -24,6 +25,12 @@ class PickKind(StrEnum):
     FACTION = "faction"
     SLICE = "slice"
     SEAT = "seat"
+
+
+class AllianceSeating(StrEnum):
+    FREE = "free"
+    OPPOSITE = "opposite"
+    ADJACENT = "adjacent"
 
 
 class BoardRole(StrEnum):
@@ -132,6 +139,104 @@ class Player:
 
 
 @dataclass(slots=True)
+class AlliancePair:
+    id: int
+    player_ids: tuple[int, ...]
+    name: str | None = None
+
+
+@dataclass(slots=True)
+class AllianceState:
+    stage: str = "method"
+    method: str | None = None
+    seating: AllianceSeating | None = None
+    seed: int | None = None
+    pairs: list[AlliancePair] = field(default_factory=list)
+    pending_player_id: int | None = None
+    turns: list[dict[str, Any]] = field(default_factory=list)
+    turn_index: int = 0
+    draft_values: dict[str, dict[str, Any]] = field(default_factory=dict)
+    pending_names: dict[str, str] = field(default_factory=dict)
+    action_history: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def paired(self) -> bool:
+        return bool(self.pairs) and self.pending_player_id is None
+
+    @property
+    def drafting(self) -> bool:
+        return bool(self.turns)
+
+    @property
+    def complete(self) -> bool:
+        return self.turn_index >= len(self.turns)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "stage": self.stage,
+            "method": self.method,
+            "seating": self.seating.value if self.seating else None,
+            "seed": self.seed,
+            "pairs": [
+                {
+                    "id": pair.id,
+                    "player_ids": list(pair.player_ids),
+                    "name": pair.name,
+                }
+                for pair in self.pairs
+            ],
+            "pending_player_id": self.pending_player_id,
+            "turns": self.turns,
+            "turn_index": self.turn_index,
+            "draft_values": self.draft_values,
+            "pending_names": self.pending_names,
+            "action_history": self.action_history,
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> AllianceState:
+        raw_seating = value.get("seating")
+        return cls(
+            stage=str(value.get("stage", "method")),
+            method=value.get("method"),
+            seating=AllianceSeating(raw_seating) if raw_seating else None,
+            seed=value.get("seed"),
+            pairs=[
+                AlliancePair(
+                    int(item["id"]),
+                    tuple(int(player_id) for player_id in item["player_ids"]),
+                    item.get("name"),
+                )
+                for item in value.get("pairs", [])
+            ],
+            pending_player_id=value.get("pending_player_id"),
+            turns=[dict(item) for item in value.get("turns", [])],
+            turn_index=int(value.get("turn_index", 0)),
+            draft_values={
+                str(key): dict(item)
+                for key, item in value.get("draft_values", {}).items()
+            },
+            pending_names={
+                str(key): str(item)
+                for key, item in value.get("pending_names", {}).items()
+            },
+            action_history=[dict(item) for item in value.get("action_history", [])],
+        )
+
+
+def alliance_from_json(value: Any) -> AllianceState | None:
+    if not value:
+        return None
+    if isinstance(value, str):
+        import json
+
+        value = json.loads(value)
+    if not isinstance(value, dict):
+        raise ValueError("Invalid alliance state")
+    return AllianceState.from_dict(value)
+
+
+@dataclass(slots=True)
 class GeneratedSetup:
     seed: int
     factions: list[Faction] = field(default_factory=list)
@@ -187,6 +292,7 @@ class Game:
     players: list[Player] = field(default_factory=list)
     setup: GeneratedSetup | None = None
     previous_setup: GeneratedSetup | None = None
+    alliance: AllianceState | None = None
 
 
 @dataclass(slots=True)

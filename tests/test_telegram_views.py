@@ -4,6 +4,9 @@ import pytest
 
 from tibot.domain.content import ContentCatalog
 from tibot.domain.models import (
+    AlliancePair,
+    AllianceSeating,
+    AllianceState,
     Faction,
     Game,
     GameMode,
@@ -15,13 +18,16 @@ from tibot.domain.models import (
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
+    _alliance_pick_log_text,
     _choice_lines,
     _pick_log_text,
     _recap_link_preview,
+    _setup_choice_log,
     _show_empty_board,
     _undo_arguments,
 )
 from tibot.telegram.views import (
+    alliance_draft_keyboard,
     draft_confirmation_keyboard,
     draft_keyboard,
     game_text,
@@ -61,6 +67,16 @@ def test_seed_line_hides_the_complete_line() -> None:
     assert seed_line(8169840071781047999) == (
         "<tg-spoiler>Seed: 8169840071781047999</tg-spoiler>"
     )
+
+
+def test_setup_choice_logs_keep_a_choice_history() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    assert _setup_choice_log("generate", "_", game, "Alice", 0) == (
+        "<b>Alice</b> chose classic singles mode."
+    )
+    assert _setup_choice_log(
+        "alliance_seating", AllianceSeating.OPPOSITE.value, game, "Bob", 0
+    ) == "<b>Bob</b> chose opposite seating."
     assert seed_line(42, "Speaker seed") == (
         "<tg-spoiler>Speaker seed: 42</tg-spoiler>"
     )
@@ -113,6 +129,159 @@ def test_pick_log_distinguishes_own_and_proxy_picks() -> None:
     )
 
 
+def test_alliance_pick_log_uses_team_membership_and_name() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Alice", telegram_user_id=10),
+        Player(2, "UserB", telegram_user_id=20),
+        Player(3, "UserC", telegram_user_id=30),
+        Player(4, "UserD", telegram_user_id=40),
+    ]
+    from tibot.domain.models import AlliancePair, AllianceState
+
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2)), AlliancePair(2, (3, 4), "The Alliance")]
+    )
+
+    assert "Alice</b> chose opposite seats for their team" in _alliance_pick_log_text(
+        game, 1, "seat_pair", "1-4", "Alice", 10
+    )
+    assert 'UserC</b> of "The Alliance" chose opposite seats' in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "UserC", 30
+    )
+    game.alliance.pairs[1].name = None
+    assert "Alice</b> chose opposite seats for UserC and UserD's team" in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "Alice", 10
+    )
+    game.alliance.pairs[1].name = "The Alliance"
+    assert 'Alice</b> chose opposite seats for "The Alliance"' in _alliance_pick_log_text(
+        game, 2, "seat_pair", "1-4", "Alice", 99
+    )
+
+
+def test_alliance_mapping_pick_log_does_not_link_same_as_a_faction() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice", telegram_user_id=10), Player(2, "Bob")]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-4",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    text = _alliance_pick_log_text(game, 1, "faction_map", "same", "Alice", 10)
+    assert "Seat 1:" in text
+    assert "The_Xxcha_Kingdom" in text
+    assert "same" not in text
+
+
+def test_game_text_uses_member_names_for_unnamed_team() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.alliance = AllianceState(pairs=[AlliancePair(1, (1, 2))])
+    assert "- Alice &amp; Bob" in game_text(game)
+    assert "- Alice &amp; Bob: Alice & Bob" not in game_text(game)
+
+
+def test_game_text_does_not_quote_named_team_recap() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2), "TheBezt")]
+    )
+    assert "- TheBezt: Alice & Bob" in game_text(game)
+    assert '- "TheBezt":' not in game_text(game)
+
+
+def test_alliance_recap_nests_completed_assignments_under_team() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.COMPLETE, 1, 1)
+    game.players = [
+        Player(1, "Alice", faction="The Xxcha Kingdom", seat=2),
+        Player(2, "Bob", faction="The Winnu", seat=5),
+    ]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2), "The Alliance")]
+    )
+    text = game_text(game)
+    assert "1. Alice" in text
+    assert "1. Alice - " not in text
+    assert "- The Alliance: Alice & Bob" in text
+    assert "  - " + faction_link("The Xxcha Kingdom") + ", Seat 2" in text
+    assert "  - " + faction_link("The Winnu") + ", Seat 5" in text
+
+
+def test_alliance_recap_hides_draft_order_until_seating_is_chosen() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(pairs=[AlliancePair(1, (1, 2))])
+    assert "Draft order:" not in game_text(game)
+
+
+def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob"), Player(3, "Carol"), Player(4, "Dave")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2, 3, 4])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2)), AlliancePair(2, (3, 4))],
+        turns=[
+            {"pair_id": 2, "step": "seat_pair"},
+            {"pair_id": 1, "step": "seat_pair"},
+        ],
+    )
+    text = game_text(game)
+    assert "1. Carol &amp; Dave" in text
+    assert "2. Alice &amp; Bob" in text
+
+
+def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice"), Player(2, "Bob")]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-2",
+                "faction1": "The Xxcha Kingdom",
+            }
+        },
+        turns=[{"pair_id": 1, "step": "components"}],
+    )
+    text = game_text(game)
+    assert "Seats: 1 &amp; 2" in text
+    assert "The Xxcha Kingdom" in text
+
+
+def test_alliance_mapping_buttons_show_concrete_assignments() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "faction_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    labels = [
+        button.text
+        for row in alliance_draft_keyboard(game, {"faction_map": ["same", "swap"]}).inline_keyboard
+        for button in row
+    ]
+    assert labels[:2] == [
+        "Seat 2: The Xxcha Kingdom / Seat 5: The Winnu",
+        "Seat 2: The Winnu / Seat 5: The Xxcha Kingdom",
+    ]
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'
