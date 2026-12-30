@@ -14,6 +14,7 @@ from tibot.infrastructure.database import ConflictError
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 from tibot.telegram.views import (
+    _alliance_mapping_label,
     alliance_draft_keyboard,
     alliance_pairing_keyboard,
     complete_keyboard,
@@ -29,6 +30,7 @@ from tibot.telegram.views import (
 # remove it before posting their next recap. This is intentionally UI-only;
 # authoritative game state remains in SQLite.
 _CONTROL_MESSAGES: dict[int, Message] = {}
+_SLICE_MAPPING_PREVIEWS: dict[int, list[Message]] = {}
 
 def _setup_choice_log(
     action: str,
@@ -234,6 +236,22 @@ async def _send_slices(message: Message, game: Game, service: GameService) -> No
             ),
             parse_mode="HTML",
         )
+
+
+async def _send_alliance_slice_mapping_previews(
+    message: Message, game: Game, service: GameService
+) -> None:
+    rendered = await service.render_alliance_slice_mapping_options(game)
+    previews: list[Message] = []
+    for choice, image in rendered:
+        preview = await message.answer_photo(
+            BufferedInputFile(image, filename=f"slice-assignment-{choice}.png"),
+            caption=_alliance_mapping_label(game, "slice_map", choice),
+        )
+        if isinstance(preview, Message):
+            previews.append(preview)
+    if previews:
+        _SLICE_MAPPING_PREVIEWS[message.chat.id] = previews
 
 
 async def _send_pick_log(
@@ -497,6 +515,12 @@ async def _dismiss_last_control(chat_id: int) -> None:
     message = _CONTROL_MESSAGES.pop(chat_id, None)
     if message is not None:
         await _dismiss_control(message)
+
+
+async def _dismiss_slice_mapping_previews(chat_id: int) -> None:
+    previews = _SLICE_MAPPING_PREVIEWS.pop(chat_id, [])
+    for preview in previews:
+        await _dismiss_control(preview)
 
 
 async def _dismiss_control(message: Message) -> None:

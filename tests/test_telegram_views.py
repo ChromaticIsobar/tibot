@@ -34,6 +34,7 @@ from tibot.telegram.handlers import (
     _pick_log_text,
     _recap_link_preview,
     _send_alliance_pick_log,
+    _send_alliance_slice_mapping_previews,
     _send_game,
     _send_slices,
     _setup_choice_log,
@@ -552,6 +553,38 @@ async def test_slice_publication_sends_each_image_with_summary_caption() -> None
     ]
     filenames = [call.args[0].filename for call in message.answer_photo.await_args_list]
     assert filenames == ["slice-1.png", "slice-2.png"]
+
+
+@pytest.mark.asyncio
+async def test_alliance_slice_mapping_previews_use_assignment_captions() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "slice_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "slice1": "1",
+                "slice2": "4",
+            }
+        },
+    )
+    message = SimpleNamespace(chat=SimpleNamespace(id=1), answer_photo=AsyncMock())
+    service = SimpleNamespace(
+        render_alliance_slice_mapping_options=AsyncMock(
+            return_value=[("same", b"same"), ("swap", b"swap")]
+        )
+    )
+
+    await _send_alliance_slice_mapping_previews(message, game, service)
+
+    captions = [call.kwargs["caption"] for call in message.answer_photo.await_args_list]
+    assert captions == [
+        "Seat 2: Slice 1 / Seat 5: Slice 4",
+        "Seat 2: Slice 4 / Seat 5: Slice 1",
+    ]
 
 
 @pytest.mark.asyncio

@@ -24,6 +24,7 @@ from tibot.telegram.handler_helpers import (
     _controlled_roster,
     _dismiss_control,
     _dismiss_last_control,
+    _dismiss_slice_mapping_previews,
     _edit_game,
     _generation_arguments,
     _joined,
@@ -34,6 +35,7 @@ from tibot.telegram.handler_helpers import (
     _replace_with_mode_picker,
     _run_message,
     _send_alliance_pick_log,
+    _send_alliance_slice_mapping_previews,
     _send_game,
     _send_pick_log,
     _send_slices,
@@ -341,6 +343,7 @@ def create_router(service: GameService) -> Router:
                     previous_pair_count = len(game.alliance.pairs)
                 if game.revision != callback_data.revision:
                     raise ConflictError("This screen is stale; use /setup to refresh")
+                await _dismiss_slice_mapping_previews(query.message.chat.id)
                 if callback_data.action == "new_setup":
                     is_admin = await _chat_admin(
                         query.bot, query.message.chat.id, query.from_user.id
@@ -479,6 +482,17 @@ def create_router(service: GameService) -> Router:
                 )
                 if choice_log is not None:
                     await query.message.answer(choice_log, parse_mode="HTML")
+                if (
+                    callback_data.action == "alliance_pick"
+                    and game.alliance is not None
+                    and not game.alliance.complete
+                    and game.alliance.turn_index < len(game.alliance.turns)
+                    and game.alliance.turns[game.alliance.turn_index].get("step")
+                    == "slice_map"
+                ):
+                    await _send_alliance_slice_mapping_previews(
+                        query.message, game, service
+                    )
             await _edit_game(query, game, service, publish_board=publish_board)
         except (ValueError, ConflictError) as exc:
             if control_removed and isinstance(query.message, Message):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 
 from tibot.application.alliance.draft import AllianceDraftMixin
 from tibot.application.alliance.pairing import AlliancePairingMixin
@@ -303,6 +304,48 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
                         ),
                     )
                 )
+        return rendered
+
+    async def render_alliance_slice_mapping_options(
+        self, game: Game
+    ) -> list[tuple[str, bytes]]:
+        """Render both slice-to-seat assignments before the mapping is chosen."""
+        alliance = game.alliance
+        if (
+            game.setup is None
+            or alliance is None
+            or alliance.complete
+            or alliance.seating is AllianceSeating.FREE
+            or alliance.turn_index >= len(alliance.turns)
+            or alliance.turns[alliance.turn_index].get("step") != "slice_map"
+        ):
+            return []
+        turn = alliance.turns[alliance.turn_index]
+        pair = next(item for item in alliance.pairs if item.id == int(turn["pair_id"]))
+        values = alliance.draft_values.get(str(pair.id), {})
+        if "slice1" not in values or "slice2" not in values:
+            return []
+        if "seat_pair" in values:
+            seats = tuple(int(item) for item in str(values["seat_pair"]).split("-"))
+        else:
+            seats = (int(str(values["seat1"])), int(str(values["seat2"])))
+        slices = [int(str(values["slice1"])), int(str(values["slice2"]))]
+        rendered: list[tuple[str, bytes]] = []
+        for choice in ("same", "swap"):
+            preview = copy.deepcopy(game)
+            preview_players = {
+                player.id: player for player in preview.players
+            }
+            assigned_slices = slices if choice == "same" else list(reversed(slices))
+            for player_id, slice_id, seat in zip(
+                pair.player_ids, assigned_slices, seats, strict=True
+            ):
+                player = preview_players[player_id]
+                player.slice_id = slice_id
+                player.seat = seat
+            image = await self.render_result(preview)
+            if image is not None:
+                rendered.append((choice, image))
         return rendered
 
     async def render_empty_board(self, game: Game) -> bytes:
