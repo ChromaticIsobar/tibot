@@ -212,15 +212,39 @@ def test_slice_board_preview_appears_as_soon_as_a_player_gets_a_seat(
     generator = SetupGenerator(catalog)
     setup = generator.milty([1, 2, 3], seed=8)
     players = [Player(1, "One"), Player(2, "Two"), Player(3, "Three")]
-    assert generator.preview_board(setup, players) is None
+    preview = generator.preview_board(setup, players)
+    assert preview is not None
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 24
     players[0].seat = 2
     preview = generator.preview_board(setup, players)
     assert preview is not None
     assert sum(tile.role is BoardRole.SYSTEM for tile in preview.tiles) == 1
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 24
     players[0].slice_id = setup.slices[0].id
     preview = generator.preview_board(setup, players)
     assert preview is not None
     assert sum(tile.role is BoardRole.SYSTEM for tile in preview.tiles) == 9
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 16
+
+
+def test_slice_preview_labels_unassigned_regions_by_seat(
+    catalog: ContentCatalog,
+) -> None:
+    generator = SetupGenerator(catalog)
+    setup = generator.milty([1, 2, 3, 4], seed=8)
+    preview = generator.preview_board(
+        setup, [Player(index, f"Player {index}") for index in range(1, 5)]
+    )
+    assert preview is not None
+    placeholders = [
+        tile for tile in preview.tiles if tile.role is BoardRole.SLICE_PLACEHOLDER
+    ]
+    assert {tile.tile_id for tile in placeholders} == {
+        "SLICE 1",
+        "SLICE 2",
+        "SLICE 3",
+        "SLICE 4",
+    }
 
 
 def test_slice_board_image_refreshes_for_seat_faction_and_slice_picks(

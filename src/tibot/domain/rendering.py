@@ -124,6 +124,9 @@ class BoardRenderer:
                 if tile.position in homes
                 else "HOME"
             )
+        elif tile.role is BoardRole.SLICE_PLACEHOLDER:
+            path = self.asset_dir / "no_tile.png"
+            caption = str(tile.tile_id or "SLICE")
         else:
             path = self.tile_dir / f"ST_{tile.tile_id}.png"
             caption = str(tile.tile_id or "")

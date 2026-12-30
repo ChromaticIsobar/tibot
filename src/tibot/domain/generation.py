@@ -142,8 +142,6 @@ class SetupGenerator:
     ) -> BoardLayout | None:
         if setup.board is None and not setup.slices:
             return None
-        if setup.board is None and not any(player.seat is not None for player in players):
-            return None
         count = len(players)
         spec = slice_layout_for(count) if setup.slices else layout_for(count)
         source = setup.board or self._empty_layout(count, slices=True)
@@ -169,6 +167,27 @@ class SetupGenerator:
                     home_systems[player.faction],
                     BoardRole.HOME_SYSTEM,
                 )
+        if setup.slices:
+            occupied = {tile.position for tile in board.tiles}
+            assigned_regions = {
+                player.seat
+                for player in players
+                if player.seat is not None and player.slice_id is not None
+            }
+            for seat, region in enumerate(spec.regions, 1):
+                if seat in assigned_regions:
+                    continue
+                for position in region:
+                    if position in occupied:
+                        continue
+                    board.tiles.append(
+                        BoardTile(
+                            position,
+                            f"SLICE {seat}",
+                            BoardRole.SLICE_PLACEHOLDER,
+                        )
+                    )
+                    occupied.add(position)
         return board
 
     def random_factions(self, count: int, seed: int | None = None) -> GeneratedSetup:

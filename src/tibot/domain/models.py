@@ -35,6 +35,7 @@ class AllianceSeating(StrEnum):
 
 class BoardRole(StrEnum):
     SYSTEM = "system"
+    SLICE_PLACEHOLDER = "slice_placeholder"
     HOME_PLACEHOLDER = "home_placeholder"
     HOME_SYSTEM = "home_system"
     HYPERLANE = "hyperlane"
