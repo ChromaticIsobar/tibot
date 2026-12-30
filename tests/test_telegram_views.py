@@ -11,6 +11,9 @@ from tibot.domain.models import (
     AlliancePair,
     AllianceSeating,
     AllianceState,
+    BoardGeometry,
+    BoardLayout,
+    DraftState,
     Faction,
     Game,
     GameMode,
@@ -29,6 +32,7 @@ from tibot.telegram.handlers import (
     _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _send_game,
     _send_slices,
     _setup_choice_log,
     _show_empty_board,
@@ -451,3 +455,33 @@ async def test_slice_publication_sends_each_image_with_summary_caption() -> None
     ]
     filenames = [call.args[0].filename for call in message.answer_photo.await_args_list]
     assert filenames == ["slice-1.png", "slice-2.png"]
+
+
+@pytest.mark.asyncio
+async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice")]
+    game.setup = GeneratedSetup(
+        seed=7,
+        board=BoardLayout(BoardGeometry.HEXAGON_6, 3),
+        order=[1],
+    )
+    events: list[str] = []
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=1),
+        answer_photo=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("board")),
+        answer=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("recap")),
+    )
+    service = SimpleNamespace(
+        render_result=AsyncMock(return_value=b"anonymous-board"),
+        repository=SimpleNamespace(
+            get_draft=AsyncMock(
+                return_value=DraftState((1,), (PickKind.FACTION, PickKind.SEAT))
+            ),
+            available_options=AsyncMock(return_value=[]),
+        ),
+    )
+
+    await _send_game(message, game, service)
+
+    assert events == ["board", "recap"]
