@@ -373,6 +373,7 @@ def create_router(service: GameService) -> Router:
                         str(alliance_turn["step"]),
                         callback_data.value.split("|", 1)[1],
                         query.from_user.full_name,
+                        query.from_user.id,
                     )
                 publish_board = True
             if isinstance(query.message, Message):
@@ -634,6 +635,7 @@ async def _send_alliance_pick_log(
     step: str,
     value: str,
     actor_name: str,
+    actor_id: int,
 ) -> None:
     text = _alliance_pick_log_text(
         game,
@@ -641,7 +643,7 @@ async def _send_alliance_pick_log(
         step,
         value,
         actor_name,
-        message.from_user.id if message.from_user else None,
+        actor_id,
     )
     await message.answer(text, parse_mode="HTML")
 
