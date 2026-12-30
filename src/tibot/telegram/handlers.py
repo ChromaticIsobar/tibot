@@ -48,7 +48,7 @@ HELP_TEXT = (
     "<b>TIBot</b> prepares 3-8 player Twilight Imperium games.\n\n"
     "/setup - create or resume a setup\n"
     "/addplayer NAME - add a handle or placeholder\n"
-    "/alliancename USER_A USER_B TEAM - name an alliance team\n"
+    "/alliancename TEAM | USER TEAM | USER_A USER_B TEAM - name an assigned team\n"
     "/removeplayer NAME - remove a roster player\n"
     "/undo - undo the latest draft choice\n"
     "/undo PLAYER CHOICE - rewind a specific faction, slice, or seat pick\n"
@@ -165,9 +165,27 @@ def create_router(service: GameService) -> Router:
         await _dismiss_last_control(message.chat.id)
         try:
             args = shlex.split(command.args or "")
-            if len(args) < 3:
-                raise ValueError('Usage: /alliancename <userA> <userB> <teamname>')
-            updated = await service.name_alliance(game, args[0], args[1], " ".join(args[2:]))
+            if len(args) == 1:
+                actor = message.from_user
+                if actor is None:
+                    raise ValueError("A Telegram user is required for this command")
+                sender = (
+                    f"@{actor.username}"
+                    if actor.username
+                    else actor.full_name
+                )
+                updated = await service.name_alliance_for_member(game, sender, args[0])
+            elif len(args) == 2:
+                updated = await service.name_alliance_for_member(game, args[0], args[1])
+            elif len(args) >= 3:
+                updated = await service.name_alliance(
+                    game, args[0], args[1], " ".join(args[2:])
+                )
+            else:
+                raise ValueError(
+                    "Usage: /alliancename TEAM | /alliancename USER TEAM | "
+                    "/alliancename USER_A USER_B TEAM"
+                )
             await _send_game(message, updated, service)
         except ValueError as exc:
             await message.answer(html.escape(str(exc)))
