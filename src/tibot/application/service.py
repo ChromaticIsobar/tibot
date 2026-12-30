@@ -332,10 +332,21 @@ class GameService:
         mapping_steps = steps[1]
         if turn.get("step") == "components":
             missing = [step for step in base_steps if step not in values]
-            return {
-                step: await self._alliance_step_options(game, pair, step, values)
-                for step in missing
-            }
+            options: dict[str, list[str]] = {}
+            offered_types: set[str] = set()
+            for step in missing:
+                component_type = (
+                    step[:-1]
+                    if step[-1:] in {"1", "2"} and step[:-1] in {"seat", "faction", "slice"}
+                    else step
+                )
+                if component_type in offered_types:
+                    continue
+                offered_types.add(component_type)
+                options[step] = await self._alliance_step_options(
+                    game, pair, step, values
+                )
+            return options
         step = str(turn["step"])
         if step in mapping_steps:
             return {step: ["same", "swap"]}
