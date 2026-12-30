@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
-from tibot.application.alliance_draft import AllianceDraftMixin
-from tibot.application.alliance_pairing import AlliancePairingMixin
+from tibot.application.alliance.draft import AllianceDraftMixin
+from tibot.application.alliance.pairing import AlliancePairingMixin
 from tibot.domain.generation import SetupGenerator
 from tibot.domain.layouts import layout_for, slice_layout_for
 from tibot.domain.models import (
@@ -304,6 +304,5 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         if game is None:
             raise ValueError("Game no longer exists")
         return game
-
 
 
