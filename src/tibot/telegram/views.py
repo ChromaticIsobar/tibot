@@ -7,7 +7,7 @@ import html
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from tibot.domain.models import Game, GameMode, GameStatus, PickKind, Player
+from tibot.domain.models import AllianceSeating, Game, GameMode, GameStatus, PickKind, Player
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 
@@ -29,7 +29,7 @@ def mode_keyboard() -> InlineKeyboardMarkup:
 def game_text(game: Game, draft_player: Player | None = None) -> str:
     title = "Slices" if game.mode is GameMode.MILTY else "Whole board"
     lines = [f"<b>{title}</b>", f"Status: {game.status.value.replace('_', ' ').title()}", ""]
-    lines.append(f"Players ({len(game.players)}/6):")
+    lines.append(f"Players ({len(game.players)}/8):")
     for index, player in enumerate(game.players, start=1):
         marker = " (placeholder)" if player.is_placeholder else ""
         picks = ", ".join(
@@ -44,6 +44,13 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         lines.append(f"{index}. {player.display_name}{marker}" + (f" - {picks}" if picks else ""))
     if game.status is GameStatus.ROSTER:
         lines.extend(("", "Join with the button or use /addplayer NAME."))
+    if game.alliance is not None and game.alliance.pairs:
+        lines.extend(("", "Teams:"))
+        names = {player.id: player.display_name for player in game.players}
+        for pair in game.alliance.pairs:
+            label = f'"{pair.name}"' if pair.name else "unnamed team"
+            members = " and ".join(names[player_id] for player_id in pair.player_ids)
+            lines.append(f"- {label}: {members}")
     if draft_player is not None:
         picker = (
             f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
@@ -51,6 +58,23 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
             else html.escape(draft_player.display_name).replace("@", "&#64;")
         )
         lines.extend(("", f"Current pick: <b>{picker}</b>"))
+    elif (
+        game.status is GameStatus.DRAFTING
+        and game.alliance is not None
+        and game.alliance.seating in {
+            AllianceSeating.OPPOSITE,
+            AllianceSeating.ADJACENT,
+        }
+        and not game.alliance.complete
+    ):
+        turn = game.alliance.turns[game.alliance.turn_index]
+        pair = next(
+            item for item in game.alliance.pairs if item.id == int(turn["pair_id"])
+        )
+        names = {player.id: player.display_name for player in game.players}
+        team = f'"{pair.name}"' if pair.name else "unnamed team"
+        members = " and ".join(names[player_id] for player_id in pair.player_ids)
+        lines.extend(("", f"Current pick: <b>{team} ({members})</b>"))
     if game.setup is not None:
         lines.extend(("", seed_line(game.setup.seed)))
         names = {player.id: player.display_name for player in game.players}
@@ -93,8 +117,10 @@ def roster_keyboard(game: Game, advanced: bool = False) -> InlineKeyboardMarkup:
                 _button(game, "Join", "join"),
                 _button(game, "Leave", "leave"),
             ],
-            [_button(game, "Generate setup", "generate")],
+            [_button(game, "Classic singles mode", "generate")],
         ]
+    if len(game.players) in (4, 6, 8):
+        rows.append([_button(game, "Alliance mode", "alliance_begin")])
     if game.mode is GameMode.WHOLE_BOARD:
         rows.append([_button(game, "Board only (Twilight's Fall)", "board_only")])
     rows.append([_button(game, "Advanced commands", "advanced")])
@@ -108,6 +134,63 @@ def roster_keyboard(game: Game, advanced: bool = False) -> InlineKeyboardMarkup:
     rows.append([_button(game, "Cancel", "cancel")])
     rows.append([_button(game, "Start new setup", "new_setup")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def alliance_pairing_keyboard(game: Game) -> InlineKeyboardMarkup:
+    alliance = game.alliance
+    if alliance is None or alliance.stage == "method":
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [_button(game, "Random pairs", "alliance_method", "random")],
+                [_button(game, "Manual pairs", "alliance_method", "manual")],
+            ]
+        )
+    if alliance.stage == "pairing":
+        paired = {player_id for pair in alliance.pairs for player_id in pair.player_ids}
+        rows = []
+        for player in game.players:
+            if player.id not in paired and player.id != alliance.pending_player_id:
+                rows.append(
+                    [_button(game, player.display_name, "alliance_member", str(player.id))]
+                )
+        if alliance.pending_player_id is not None:
+            selected = next(
+                player for player in game.players if player.id == alliance.pending_player_id
+            )
+            rows.insert(0, [_button(game, f"First player: {selected.display_name}", "noop")])
+        return InlineKeyboardMarkup(inline_keyboard=rows)
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [_button(game, "Free seating", "alliance_seating", AllianceSeating.FREE.value)],
+            [_button(game, "Opposite seating", "alliance_seating", AllianceSeating.OPPOSITE.value)],
+            [_button(game, "Adjacent seating", "alliance_seating", AllianceSeating.ADJACENT.value)],
+        ]
+    )
+
+
+def alliance_draft_keyboard(
+    game: Game, step: str, options: list[str]
+) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for value in options:
+        label = value
+        if step.startswith("slice"):
+            label = f"Slice {value}"
+        elif step == "seat_pair":
+            label = f"Seats {value.replace('-', ' and ')}"
+        elif step in {"seat1", "seat2"}:
+            label = f"Seat {value}"
+        elif step == "faction_map":
+            label = "Faction order" if value == "same" else "Swap factions"
+        elif step == "slice_map":
+            label = "Slice order" if value == "same" else "Swap slices"
+        builder.button(
+            text=label,
+            callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
+        )
+    builder.button(text="Start new setup", callback_data=_callback(game, "new_setup", "_"))
+    builder.adjust(1)
+    return builder.as_markup()
 
 
 def draft_keyboard(

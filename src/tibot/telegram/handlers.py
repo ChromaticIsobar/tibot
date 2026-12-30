@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import logging
+import shlex
 
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
@@ -11,11 +12,13 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import BufferedInputFile, CallbackQuery, LinkPreviewOptions, Message
 
 from tibot.application.service import GameService
-from tibot.domain.models import Game, GameMode, GameStatus, PickKind, Player
+from tibot.domain.models import AllianceSeating, Game, GameMode, GameStatus, PickKind, Player
 from tibot.infrastructure.database import ConflictError
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 from tibot.telegram.views import (
+    alliance_draft_keyboard,
+    alliance_pairing_keyboard,
     complete_keyboard,
     draft_confirmation_keyboard,
     draft_keyboard,
@@ -34,9 +37,10 @@ def create_router(service: GameService) -> Router:
     @router.message(Command("start", "help"))
     async def help_command(message: Message) -> None:
         await message.answer(
-            "<b>TIBot</b> prepares 3-6 player Twilight Imperium games.\n\n"
+            "<b>TIBot</b> prepares 3-8 player Twilight Imperium games.\n\n"
             "/setup - create or resume a setup\n"
             "/addplayer NAME - add a handle or placeholder\n"
+            "/alliancename USER_A USER_B TEAM - name an alliance team\n"
             "/removeplayer NAME - remove a roster player\n"
             "/undo - undo the latest draft choice\n"
             "/undo PLAYER CHOICE - rewind a specific faction, slice, or seat pick\n"
@@ -114,6 +118,21 @@ def create_router(service: GameService) -> Router:
                 game.id, name, user.id, user.username
             )
             await message.answer(f"Claimed {html.escape(name)}.")
+        except ValueError as exc:
+            await message.answer(html.escape(str(exc)))
+
+    @router.message(Command("alliancename"))
+    async def alliance_name_command(message: Message, command: CommandObject) -> None:
+        game = await service.repository.get_active(message.chat.id)
+        if game is None:
+            await message.answer("There is no active setup.")
+            return
+        try:
+            args = shlex.split(command.args or "")
+            if len(args) < 3:
+                raise ValueError('Usage: /alliancename <userA> <userB> <teamname>')
+            updated = await service.name_alliance(game, args[0], args[1], " ".join(args[2:]))
+            await _send_game(message, updated, service)
         except ValueError as exc:
             await message.answer(html.escape(str(exc)))
 
@@ -233,6 +252,7 @@ def create_router(service: GameService) -> Router:
         if query.message is None:
             return
         picked_player_id: int | None = None
+        alliance_turn: dict[str, object] | None = None
         game: Game | None = None
         control_removed = False
         try:
@@ -281,9 +301,18 @@ def create_router(service: GameService) -> Router:
                         show_alert=True,
                     )
                     return
+                if callback_data.action == "noop":
+                    await query.answer()
+                    return
                 if callback_data.action in {kind.value for kind in PickKind}:
                     draft = await service.repository.get_draft(game.id)
                     picked_player_id = draft.current_player_id
+                if (
+                    callback_data.action == "alliance_pick"
+                    and game.alliance is not None
+                    and not game.alliance.complete
+                ):
+                    alliance_turn = game.alliance.turns[game.alliance.turn_index]
                 await query.answer()
                 if isinstance(query.message, Message):
                     await _dismiss_control(query.message)
@@ -291,13 +320,15 @@ def create_router(service: GameService) -> Router:
                     if _show_empty_board(game, callback_data.action):
                         await _send_empty_board(query.message, game, service)
                 game = await _apply_setup_action(query, callback_data, game, service)
-            publish_board = callback_data.action in {"generate", "reroll"}
+            publish_board = callback_data.action in {
+                "generate", "reroll", "alliance_begin"
+            }
             if callback_data.action == "undo_last" and isinstance(query.message, Message):
                 await query.message.answer("The last draft choice was undone.")
             if callback_data.action in {"start", "undo_last"}:
                 publish_board = True
             if (
-                callback_data.action == "generate"
+                callback_data.action in {"generate", "alliance_begin"}
                 and game.setup is not None
                 and game.setup.slices
                 and isinstance(query.message, Message)
@@ -315,6 +346,17 @@ def create_router(service: GameService) -> Router:
                     query.from_user.full_name,
                 )
                 publish_board = _pick_changes_board(game, picked_player_id)
+            if callback_data.action == "alliance_pick" and isinstance(query.message, Message):
+                if alliance_turn is not None:
+                    await _send_alliance_pick_log(
+                        query.message,
+                        game,
+                        int(str(alliance_turn["pair_id"])),
+                        str(alliance_turn["step"]),
+                        callback_data.value.split("|", 1)[1],
+                        query.from_user.full_name,
+                    )
+                publish_board = True
             await _edit_game(query, game, service, publish_board=publish_board)
         except (ValueError, ConflictError) as exc:
             if control_removed and isinstance(query.message, Message):
@@ -360,6 +402,20 @@ async def _apply_setup_action(
         return await service.join(game, user.id, user.full_name, user.username)
     if data.action == "leave":
         return await service.leave(game, user.id)
+    if data.action == "alliance_begin":
+        return await service.begin_alliance(game)
+    if data.action == "alliance_method":
+        return await service.choose_alliance_method(game, data.value)
+    if data.action == "alliance_member":
+        return await service.choose_alliance_member(game, int(data.value))
+    if data.action == "alliance_seating":
+        return await service.choose_alliance_seating(game, AllianceSeating(data.value))
+    if data.action == "alliance_pick":
+        try:
+            step, value = data.value.split("|", 1)
+        except ValueError as exc:
+            raise ValueError("Invalid alliance choice") from exc
+        return await service.alliance_pick(game, step, value, user.id)
     if data.action in {kind.value for kind in PickKind}:
         return await service.pick(
             game,
@@ -435,7 +491,20 @@ async def _screen(  # type: ignore[no-untyped-def]
 ):
     if game.status is GameStatus.ROSTER:
         return None, roster_keyboard(game, advanced)
+    if game.status is GameStatus.PAIRING:
+        return None, alliance_pairing_keyboard(game)
     if game.status is GameStatus.DRAFTING:
+        if game.alliance is not None and game.alliance.seating in {
+            AllianceSeating.OPPOSITE,
+            AllianceSeating.ADJACENT,
+        }:
+            if game.alliance.complete:
+                return None, draft_confirmation_keyboard(game)
+            turn = game.alliance.turns[game.alliance.turn_index]
+            alliance_choices = await service.alliance_options(game)
+            return None, alliance_draft_keyboard(
+                game, str(turn["step"]), alliance_choices[str(turn["step"])]
+            )
         draft = await service.repository.get_draft(game.id)
         if draft.complete:
             return None, draft_confirmation_keyboard(game)
@@ -491,6 +560,78 @@ async def _send_pick_log(
     await message.answer(
         _pick_log_text(player, kind, value, actor_id, actor_name),
         parse_mode="HTML",
+    )
+
+
+async def _send_alliance_pick_log(
+    message: Message,
+    game: Game,
+    pair_id: int,
+    step: str,
+    value: str,
+    actor_name: str,
+) -> None:
+    text = _alliance_pick_log_text(
+        game,
+        pair_id,
+        step,
+        value,
+        actor_name,
+        message.from_user.id if message.from_user else None,
+    )
+    await message.answer(text, parse_mode="HTML")
+
+
+def _alliance_pick_log_text(
+    game: Game,
+    pair_id: int,
+    step: str,
+    value: str,
+    actor_name: str,
+    actor_id: int | None,
+) -> str:
+    if game.alliance is None:
+        return ""
+    pair = next(item for item in game.alliance.pairs if item.id == pair_id)
+    members = [
+        next(player for player in game.players if player.id == item)
+        for item in pair.player_ids
+    ]
+    actor = html.escape(actor_name)
+    team_members = " and ".join(html.escape(player.display_name) for player in members)
+    choice = value.replace("-", " and ")
+    action = {
+        "seat_pair": "opposite seats",
+        "seat1": "adjacent seating",
+        "seat2": "adjacent seating",
+        "faction1": "faction",
+        "faction2": "faction",
+        "slice1": "slice",
+        "slice2": "slice",
+        "faction_map": "faction-to-seat assignment",
+        "slice_map": "slice-to-seat assignment",
+    }.get(step, step)
+    rendered_choice = faction_link(value) if step.startswith("faction") else html.escape(choice)
+    member_of_team = any(member.telegram_user_id == actor_id for member in members)
+    if pair.name:
+        team = html.escape(pair.name)
+        if member_of_team:
+            return (
+                f"<b>{actor}</b> of \"{team}\" chose {action}: "
+                f"<b>{rendered_choice}</b>."
+            )
+        return (
+            f"<b>{actor}</b> chose {action} for \"{team}\": "
+            f"<b>{rendered_choice}</b>."
+        )
+    if member_of_team:
+        return (
+            f"<b>{actor}</b> chose {action} for their team: "
+            f"<b>{rendered_choice}</b>."
+        )
+    return (
+        f"<b>{actor}</b> chose {action} for {team_members}'s team: "
+        f"<b>{rendered_choice}</b>."
     )
 
 
