@@ -17,12 +17,14 @@ Status:
 - [x] `uv lock --check`
 - [x] 3-, 4-, 5-, and 6-player geometry, composition, reproducibility, and rendering tests
 - [x] Classic persistence, restart/resume, stale revisions, undo, reroll, and board-only tests
+- [x] Classic slice and whole-board completion matrix for 3, 4, 5, and 6 players
 - [x] Alliance random/manual pairing, opposite/adjacent draft, mapping, naming, and persistence tests
 - [x] Telegram view tests for faction links, spoilers, recap text, keyboards, and choice logs
 - [ ] Docker image build and in-container smoke test (requires a running Docker engine)
 
 ## 1. Classic slices
 
+- [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player slice drafts.
 - [ ] Run 3-player slices from roster to **Start**.
 - [ ] Run 4-player slices and verify all four home placeholders say `SEAT N`.
 - [ ] Run 5-player slices and verify all six hyperlane tiles are present in the final board.
@@ -41,6 +43,7 @@ Notes:
 
 ## 2. Classic whole board
 
+- [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player whole-board drafts.
 - [ ] Run 3-, 4-, 5-, and 6-player whole-board setups.
 - [ ] Confirm no empty board is posted before whole-board generation.
 - [ ] Confirm the anonymous board is posted before the draft recap.
