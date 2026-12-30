@@ -50,7 +50,7 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         for pair in game.alliance.pairs:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
             if pair.name:
-                lines.append(f'- "{html.escape(pair.name)}": {members}')
+                lines.append(f"- {html.escape(pair.name)}: {members}")
             else:
                 lines.append(f"- {html.escape(members)}")
     if draft_player is not None:
