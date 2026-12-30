@@ -10,6 +10,7 @@ from pathlib import Path
 import aiosqlite
 
 from tibot.domain.models import (
+    AllianceState,
     DraftState,
     Game,
     GameMode,
@@ -17,6 +18,7 @@ from tibot.domain.models import (
     GeneratedSetup,
     PickKind,
     Player,
+    alliance_from_json,
 )
 from tibot.infrastructure.sql_loader import load_queries
 
@@ -44,6 +46,15 @@ class GameRepository:
         version_cursor = await self._connection.execute(SQL["healthcheck"])
         version_row = await version_cursor.fetchone()
         version = int(version_row["version"]) if version_row else 1
+        versions_cursor = await self._connection.execute(
+            "SELECT version FROM schema_versions"
+        )
+        applied_versions = {int(row["version"]) for row in await versions_cursor.fetchall()}
+        if 2 not in applied_versions:
+            archive_sql = sql_root.joinpath("002_archive_incompatible_drafts.sql")
+            await self._connection.executescript(archive_sql.read_text(encoding="utf-8"))
+            applied_versions.add(2)
+            version = max(version, 2)
         migrations = sorted(
             (item for item in sql_root.iterdir() if item.name[:3].isdigit()),
             key=lambda item: item.name,
@@ -123,6 +134,7 @@ class GameRepository:
             players=players,
             setup=_setup_from_json(row["setup_json"]),
             previous_setup=_setup_from_json(row["previous_setup_json"]),
+            alliance=alliance_from_json(row["alliance_json"]),
         )
 
     async def add_player(
@@ -144,8 +156,8 @@ class GameRepository:
             )
             count_row = await count_cursor.fetchone()
             assert count_row is not None
-            if int(count_row["count"]) >= 6:
-                raise ValueError("A game can have at most 6 players")
+            if int(count_row["count"]) >= 8:
+                raise ValueError("A game can have at most 8 players")
             try:
                 inserted = await self.connection.execute(
                     SQL["add_player"],
@@ -233,7 +245,7 @@ class GameRepository:
             await self.connection.execute(
                 SQL["clear_options"], (game.id,)
             )
-            if status is GameStatus.DRAFTING:
+            if status in {GameStatus.DRAFTING, GameStatus.PAIRING}:
                 for faction in setup.factions:
                     await self.connection.execute(
                         SQL["add_faction_option"],
@@ -249,6 +261,111 @@ class GameRepository:
                         SQL["add_seat_option"],
                         (game.id, str(seat)),
                     )
+            await self.connection.commit()
+        updated = await self.get_game(game.id)
+        assert updated is not None
+        return updated
+
+    async def save_alliance(
+        self,
+        game: Game,
+        alliance: AllianceState,
+        *,
+        status: GameStatus,
+        draft_order: list[int] | None = None,
+        pick_index: int | None = None,
+        consume: list[tuple[PickKind, str]] | None = None,
+    ) -> Game:
+        async with self._lock:
+            current_cursor = await self.connection.execute(
+                "SELECT draft_order_json, draft_pick_index FROM games WHERE id=?",
+                (game.id,),
+            )
+            current_row = await current_cursor.fetchone()
+            if current_row is None:
+                raise ValueError("Game no longer exists")
+            stored_order = (
+                json.dumps(draft_order) if draft_order is not None
+                else current_row["draft_order_json"]
+            )
+            stored_index = (
+                pick_index if pick_index is not None
+                else int(current_row["draft_pick_index"])
+            )
+            cursor = await self.connection.execute(
+                SQL["save_alliance"],
+                (
+                    json.dumps(alliance.to_dict(), separators=(",", ":")),
+                    status.value,
+                    stored_order,
+                    stored_index,
+                    game.id,
+                    game.revision,
+                ),
+            )
+            if cursor.rowcount != 1:
+                await self.connection.rollback()
+                raise ConflictError("This setup changed; refresh and try again")
+            for kind, option_key in consume or []:
+                option_cursor = await self.connection.execute(
+                    SQL["consume_option"], (game.id, kind.value, option_key)
+                )
+                if option_cursor.rowcount != 1:
+                    await self.connection.rollback()
+                    raise ConflictError("That option is no longer available")
+            for player in game.players:
+                await self.connection.execute(
+                    """UPDATE players SET faction=?, slice_id=?, seat=? WHERE id=?""",
+                    (player.faction, player.slice_id, player.seat, player.id),
+                )
+            await self.connection.execute(SQL["clear_alliance_pairs"], (game.id,))
+            for pair_index, pair in enumerate(alliance.pairs):
+                inserted = await self.connection.execute(
+                    SQL["add_alliance_pair"], (game.id, pair_index, pair.name)
+                )
+                pair_id = inserted.lastrowid
+                assert pair_id is not None
+                for player_id in pair.player_ids:
+                    await self.connection.execute(
+                        SQL["add_alliance_member"], (pair_id, player_id)
+                    )
+            await self.connection.commit()
+        updated = await self.get_game(game.id)
+        assert updated is not None
+        return updated
+
+    async def set_alliance_name(self, game: Game, pair_id: int, name: str) -> Game:
+        if game.alliance is None:
+            raise ValueError("Alliance mode is not active")
+        normalized = name.strip()
+        if not normalized or len(normalized) > 60:
+            raise ValueError("Team names must contain 1 to 60 characters")
+        if any(
+            pair.name.casefold() == normalized.casefold()
+            for pair in game.alliance.pairs
+            if pair.name
+        ):
+            raise ValueError("That team name is already in use")
+        pair = next((item for item in game.alliance.pairs if item.id == pair_id), None)
+        if pair is None:
+            raise ValueError("That alliance pair does not exist")
+        pair.name = normalized
+        async with self._lock:
+            cursor = await self.connection.execute(
+                """UPDATE games SET alliance_json=?, revision=revision+1,
+                updated_at=CURRENT_TIMESTAMP WHERE id=? AND revision=?""",
+                (
+                    json.dumps(game.alliance.to_dict(), separators=(",", ":")),
+                    game.id,
+                    game.revision,
+                ),
+            )
+            if cursor.rowcount != 1:
+                await self.connection.rollback()
+                raise ConflictError("This setup changed; refresh and try again")
+            await self.connection.execute(
+                SQL["set_alliance_name"], (normalized, pair.id)
+            )
             await self.connection.commit()
         updated = await self.get_game(game.id)
         assert updated is not None
@@ -369,6 +486,15 @@ class GameRepository:
             (game_id, kind.value),
         )
         return [str(row["option_key"]) for row in await cursor.fetchall()]
+
+    async def restore_alliance_option(
+        self, game_id: int, kind: PickKind, option_key: str
+    ) -> None:
+        async with self._lock:
+            await self.connection.execute(
+                SQL["restore_option"], (game_id, kind.value, option_key)
+            )
+            await self.connection.commit()
 
     async def pick(
         self,
