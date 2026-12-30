@@ -131,6 +131,15 @@ def test_four_player_slice_placeholders_use_slice_home_numbers(
     assert captions == ["SEAT 1", "SEAT 2", "SEAT 3", "SEAT 4"]
 
 
+def test_four_player_slice_preview_has_even_and_odd_shapes() -> None:
+    even = slice_preview_positions(4, "even")
+    odd = slice_preview_positions(4, "odd")
+    assert len(even) == len(odd) == 9
+    assert even != odd
+    assert even[-1] == BoardPosition(2, 8)
+    assert odd[-1] == BoardPosition(3, 17)
+
+
 @pytest.mark.parametrize(
     ("player_count", "blue", "red", "anomalies"),
     ((3, 14, 10, 6), (4, 20, 12, 9), (5, 15, 10, 5), (6, 18, 12, 6)),
@@ -240,10 +249,10 @@ def test_slice_preview_labels_unassigned_regions_by_seat(
         tile for tile in preview.tiles if tile.role is BoardRole.SLICE_PLACEHOLDER
     ]
     assert {tile.tile_id for tile in placeholders} == {
-        "SLICE 1",
-        "SLICE 2",
-        "SLICE 3",
-        "SLICE 4",
+        "1",
+        "2",
+        "3",
+        "4",
     }
 
 

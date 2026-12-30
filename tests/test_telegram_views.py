@@ -36,7 +36,6 @@ from tibot.telegram.handlers import (
     _send_game,
     _send_slices,
     _setup_choice_log,
-    _show_empty_board,
     _undo_arguments,
     version_text,
 )
@@ -409,15 +408,6 @@ def test_slice_draft_recap_includes_faction_pool() -> None:
     assert "The_Xxcha_Kingdom" in text
 
 
-def test_only_slice_generation_previews_an_empty_board() -> None:
-    slices = Game(1, -1, GameMode.MILTY, GameStatus.ROSTER, 1, 1)
-    whole = Game(2, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
-    assert _show_empty_board(slices, "generate")
-    assert not _show_empty_board(whole, "generate")
-    assert not _show_empty_board(whole, "board_only")
-    assert not _show_empty_board(whole, "reroll")
-
-
 def test_choice_parser_uses_nonempty_lines() -> None:
     assert _choice_lines("/choice First\n\n Second \nThird") == [
         "First",
@@ -465,7 +455,9 @@ async def test_slice_publication_sends_each_image_with_summary_caption() -> None
     )
     message = SimpleNamespace(answer_photo=AsyncMock())
     service = SimpleNamespace(
-        render_slices=AsyncMock(return_value=[(1, b"png-1"), (2, b"png-2")])
+        render_slices=AsyncMock(
+            return_value=[(1, None, b"png-1"), (2, None, b"png-2")]
+        )
     )
 
     await _send_slices(message, game, service)
