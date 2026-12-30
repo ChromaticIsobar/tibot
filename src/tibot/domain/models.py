@@ -157,6 +157,7 @@ class AllianceState:
     turn_index: int = 0
     draft_values: dict[str, dict[str, Any]] = field(default_factory=dict)
     pending_names: dict[str, str] = field(default_factory=dict)
+    action_history: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def paired(self) -> bool:
@@ -189,6 +190,7 @@ class AllianceState:
             "turn_index": self.turn_index,
             "draft_values": self.draft_values,
             "pending_names": self.pending_names,
+            "action_history": self.action_history,
         }
 
     @classmethod
@@ -218,6 +220,7 @@ class AllianceState:
                 str(key): str(item)
                 for key, item in value.get("pending_names", {}).items()
             },
+            action_history=[dict(item) for item in value.get("action_history", [])],
         )
 
 
