@@ -330,14 +330,12 @@ class GameService:
         steps = self._alliance_pair_steps(game.alliance, pair.id)
         base_steps = steps[0]
         mapping_steps = steps[1]
-        missing = [step for step in base_steps if step not in values]
-        if missing:
-            options: dict[str, list[str]] = {}
-            for step in missing:
-                options[step] = await self._alliance_step_options(game, pair, step, values)
-            return options
-        mapping = next((step for step in mapping_steps if step not in values), None)
-        return {mapping: ["same", "swap"]} if mapping else {}
+        step = str(turn["step"])
+        if step in base_steps:
+            return {step: await self._alliance_step_options(game, pair, step, values)}
+        if step in mapping_steps:
+            return {step: ["same", "swap"]}
+        return {}
 
     @staticmethod
     def _alliance_pair_steps(
@@ -369,7 +367,7 @@ class GameService:
             AllianceSeating.ADJACENT,
         }:
             return
-        if not alliance.turns or any(
+        if not alliance.turns or not any(
             item.get("step") == "components" for item in alliance.turns
         ):
             return
@@ -466,13 +464,12 @@ class GameService:
         rng = Random(game.alliance.seed if game.alliance else 0)
         rng.shuffle(order)
         turns: list[dict[str, object]] = []
-        for round_index in range(len(component_steps)):
+        for round_index, step in enumerate(component_steps):
             snake = order if round_index % 2 == 0 else list(reversed(order))
             turns.extend(
                 {
                     "pair_id": pair.id,
-                    "step": "components",
-                    "components": component_steps,
+                    "step": step,
                 }
                 for pair in snake
             )
@@ -489,10 +486,7 @@ class GameService:
             turn = alliance.turns[alliance.turn_index]
             pair_id = int(turn["pair_id"])
             values = alliance.draft_values.setdefault(str(pair_id), {})
-            base_steps, _ = self._alliance_pair_steps(alliance, pair_id)
-            if turn.get("step") == "components" and all(
-                step in values for step in base_steps
-            ):
+            if str(turn["step"]) in values:
                 alliance.turn_index += 1
                 continue
             break
@@ -517,7 +511,8 @@ class GameService:
             raise ValueError("Join the setup before controlling it")
         values = alliance.draft_values.setdefault(str(pair.id), {})
         base_steps, mapping_steps = self._alliance_pair_steps(alliance, pair.id)
-        if step not in base_steps + mapping_steps or step in values:
+        current_step = str(turn["step"])
+        if step != current_step or step in values:
             raise ValueError("That choice is not currently active")
         if step in mapping_steps and any(item not in values for item in base_steps):
             raise ValueError("Choose the team components before assigning them")
@@ -645,35 +640,45 @@ class GameService:
         self, game: Game, selected: set[int], current_pair_id: int
     ) -> bool:
         used = self._reserved_seats(game, current_pair_id) | selected
-        remaining_pairs = [
-            pair
-            for pair in (game.alliance.pairs if game.alliance else [])
-            if pair.id != current_pair_id
-            and not all(
-                player.seat is not None
-                for player in game.players
-                if player.id in pair.player_ids
-            )
-            and not self._pair_seats_reserved(game, pair.id)
-        ]
-        available = [
+        requirements: list[tuple[int, int | None]] = []
+        for pair in (game.alliance.pairs if game.alliance else []):
+            if pair.id == current_pair_id:
+                continue
+            values = game.alliance.draft_values.get(str(pair.id), {})
+            if "seat_pair" in values or {"seat1", "seat2"}.issubset(values):
+                continue
+            if "seat1" in values:
+                requirements.append((1, int(str(values["seat1"]))))
+            else:
+                requirements.append((2, None))
+        available = {
             seat for seat in range(1, len(game.players) + 1) if seat not in used
-        ]
+        }
+        requirements.sort(key=lambda item: item[0])
 
-        def match(index: int, seats: tuple[int, ...]) -> bool:
-            if index == len(remaining_pairs):
+        def match(index: int, seats: set[int]) -> bool:
+            if index == len(requirements):
                 return True
-            for left_index, left in enumerate(seats):
-                for right in seats[left_index + 1 :]:
-                    if self._seats_adjacent(left, right, len(game.players)):
-                        rest = seats[:left_index] + seats[left_index + 1 :]
-                        right_index = rest.index(right)
-                        rest = rest[:right_index] + rest[right_index + 1 :]
-                        if match(index + 1, rest):
-                            return True
-            return False
+            count, anchor = requirements[index]
+            if count == 1:
+                candidates = (
+                    seat
+                    for seat in seats
+                    if anchor is not None
+                    and self._seats_adjacent(anchor, seat, len(game.players))
+                )
+                return any(
+                    match(index + 1, seats - {seat}) for seat in candidates
+                )
+            seat_list = sorted(seats)
+            return any(
+                self._seats_adjacent(left, right, len(game.players))
+                and match(index + 1, seats - {left, right})
+                for index_left, left in enumerate(seat_list)
+                for right in seat_list[index_left + 1 :]
+            )
 
-        return match(0, tuple(available))
+        return match(0, available)
 
     def _pair_seats_reserved(self, game: Game, pair_id: int) -> bool:
         if game.alliance is None:

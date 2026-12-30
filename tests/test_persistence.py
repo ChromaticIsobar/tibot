@@ -157,8 +157,8 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
 
     first_options = await service.alliance_options(game)
-    assert {"seat_pair", "faction1", "faction2"}.issubset(first_options)
-    game = await service.alliance_pick(game, "faction1", first_options["faction1"][0], 1)
+    assert list(first_options) == ["seat_pair"]
+    game = await service.alliance_pick(game, "seat_pair", first_options["seat_pair"][0], 1)
 
     while game.alliance is not None and not game.alliance.complete:
         options = await service.alliance_options(game)
@@ -177,6 +177,28 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     game = await service.confirm_start(game, 1)
     assert game.status is GameStatus.COMPLETE
     assert game.setup is not None and game.setup.speaker_player_id is not None
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_alliance_component_turns_use_repeating_endpoint_snake(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "alliance-snake.db")
+    game = await service.begin(-702, 1, "Alice", "alice", GameMode.WHOLE_BOARD)
+    for name in ("Bob", "Carol", "Dave", "Eve", "Frank"):
+        game = await service.add_placeholder(game, name)
+    game = await service.begin_alliance(game, seed=77)
+    game = await service.choose_alliance_method(game, "random")
+    game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
+
+    assert game.alliance is not None
+    order = [pair.id for pair in game.alliance.pairs]
+    turn_order = [int(turn["pair_id"]) for turn in game.alliance.turns]
+    order = turn_order[: len(order)]
+    assert turn_order[: len(order) * 3] == (
+        order + list(reversed(order)) + order
+    )
     await repository.close()
 
 
