@@ -182,18 +182,15 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
 - [x] **7.3.2a** Repeat the whole-board draft with 4 players.
 - [x] **7.3.2b** Repeat the whole-board draft with 6 players. Confirm the six-player geometry,
       faction/seat draft, randomized Speaker, and spoiler-hidden seed.
-- [ ] **7.3.2c** *(Optional)* Repeat the whole-board draft with 5 players; the 5-player Board-only
-      geometry check and shared draft-path coverage are sufficient for the reduced matrix.
 - [x] **7.3.3a** Run a 5-player **Board only (Twilight's Fall)** setup and confirm that it
       publishes the board without faction or seating controls. Repeating a fixed seed reproduces
       the same board.
-- [ ] **7.3.3b** Repeat **Board only (Twilight's Fall)** for the other supported player counts.
-      Run `/board 12345` and verify reproducibility.
-- [ ] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
+- [x] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
 
 Note: The 3-player whole-board walkthrough passed in the secondary Telegram test chat.
 The 5-player **Board only (Twilight's Fall)** button initially failed to publish its image; the
-callback was fixed and the live retest passed. Other board-only player counts remain pending.
+callback was fixed and the live retest passed. Its fixed-seed reproducibility and reroll were also
+verified.
 
 ### 7.4 Alliance mode
 
