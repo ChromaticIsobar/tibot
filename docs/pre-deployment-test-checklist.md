@@ -160,16 +160,18 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
       handle, choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
 - [x] **7.2.3** Press **Undo last choice** twice, then make the choices again and press **Start**.
       Confirm that seat 1 is Speaker and that the final board is posted.
-- [ ] **7.2.4** Repeat with 4, 5, and 6 players. For 4 players check every unassigned home says
-      `SEAT N`; for 5 players check all six hyperlanes; for 6 players check the six-home layout.
-      In each run, make one choice as the matching Telegram user and one as another joined user
-      and check both log phrasings.
+- [x] **7.2.4a** Repeat with 4 players. Confirm every unassigned home says `SEAT N`, and verify
+      both matching-user and acting-for-another-user choice log phrasings.
+- [x] **7.2.4b** Repeat with 5 players. Confirm all six hyperlanes are present, and verify both
+      matching-user and acting-for-another-user choice log phrasings.
+- [ ] **7.2.4c** Repeat with 6 players. Confirm the six-home layout and verify both matching-user
+      and acting-for-another-user choice log phrasings.
 
 Notes: 2026-12-30, secondary Telegram test chat: 7.2.1–7.2.3 passed. Faction wiki links were
 clickable, but recap messages showed unwanted previews; fixed in `🐛 Disable wiki previews in recaps`.
 
 Note: The redundant empty slice board was removed and four-player even/odd slice previews were
-added. The live 4/5/6-player walkthrough remains pending under 7.2.4.
+added. The 4- and 5-player walkthroughs are complete; the 6-player walkthrough remains open.
 
 ### 7.3 Classic whole board and board-only
 
