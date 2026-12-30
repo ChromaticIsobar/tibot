@@ -135,20 +135,85 @@ Notes:
 These are intentionally manual: the mocked Telegram tests cannot verify the real Bot API,
 client rendering, or the deployed service.
 
-- [ ] Run one classic slices setup in the secondary Telegram chat from `/setup` to **Start**;
-      verify the empty numbered board, slice images, choice log, spoiler walls, faction links,
-      and final board in a real Telegram client.
-- [ ] Run one classic whole-board setup and one board-only setup; verify no empty board is posted
-      for whole-board mode, no draft link previews appear, and the displayed seed reproduces the
-      published board.
-- [ ] Run one Alliance draft with each seating mode (free, opposite, adjacent), including team
-      naming and **Undo last choice**; verify the recap, snake turns, mapping buttons, and final
-      Speaker in the real chat.
-- [ ] Exercise `/generate`, `/undo`, `/alliancename`, `/removeplayer`, `/claim`, `/randomplayer`,
-      `/choice`, and `/die` through Telegram, including malformed arguments and stale controls.
-- [ ] Verify a real 8-player Alliance attempt is rejected with the unsupported-geometry message.
-- [ ] On the deployment VM, rebuild/restart the service, confirm the `/data` database survives the
-      restart, inspect health and logs, and verify no token or private message body is logged.
+### 7.1 Prepare the test chat
+
+1. Use only the secondary bot token and secondary Telegram group. Do not use the production
+   database or invite the production bot to this chat.
+2. Send `/version` and `/help`. Confirm the expected version and the commands currently exposed.
+3. Send `/setup new`, choose **Slices**, and use the roster controls to remove any leftover
+   players. Add the test users through **Join** or **Manual player**. Record the seed shown by
+   each run so failures can be reproduced.
+
+### 7.2 Classic slices
+
+1. Make a 3-player roster and start a slices setup. Confirm that the empty board with numbered
+   seats appears before generation and that the generated slice choices are posted as images.
+2. Pick faction, slice, and seat in different orders. Confirm the recap, current-picker handle,
+   choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
+3. Press **Undo last choice** twice, then make the choices again and press **Start**. Confirm that
+   seat 1 is Speaker and that the final board is posted.
+4. Repeat with 4, 5, and 6 players. For 4 players check every unassigned home says `SEAT N`; for
+   5 players check all six hyperlanes; for 6 players check the six-home layout. In each run, make
+   one choice as the matching Telegram user and one as another joined user and check both log
+   phrasings.
+
+### 7.3 Classic whole board and board-only
+
+1. Send `/setup new`, choose **Whole board**, and add 3-6 players. Generate the setup and confirm
+   that no empty numbered board is posted first.
+2. Confirm the anonymous board appears before the draft recap, the faction pool is visible, and
+   faction links do not create previews in the recap. Complete faction and seat picks, press
+   **Start**, and verify the randomized Speaker and spoiler-hidden Speaker seed.
+3. Start another whole-board setup, choose **Board only (Twilight's Fall)**, and confirm that it
+   publishes the board without faction or seating controls. Run `/board 12345` (or use a fixed
+   seed through **Advanced commands**) and verify that repeating the seed reproduces the layout.
+4. Complete a board-only reroll and use `/result` to confirm that the latest result is available.
+
+### 7.4 Alliance mode
+
+1. Create a 4-player roster, choose **Alliance mode**, and name a team before pairing with
+   `/alliancename "Alice Example" "Bob Example" The Alliance`. Confirm the named recap uses
+   `The Alliance: Alice Example & Bob Example` without quotation marks.
+2. Repeat pairing once with **Random pairs** and once with **Manual pairs**. Confirm that any
+   joined user can press pairing controls and that the accountability text changes only according
+   to team membership and whether the team has a name.
+3. Run a free-seating slices draft. Confirm the draft is player-by-player, follows snake order,
+   and allows each player to choose faction, slice, and seat.
+4. Run an opposite-seating whole-board draft. Confirm the draft is pair-by-pair: choose opposite
+   seats, two factions, and the faction-to-seat assignment. Press **Undo last choice** during the
+   mapping phase and verify the pair turn and options return.
+5. Run an adjacent-seating slices draft. Try an invalid first seat, an invalid second seat, and a
+   seat that would make the remaining matching impossible; each must be rejected before selection.
+   Complete the pair's seat, faction, slice, and mapping choices, then press **Start** and verify
+   the final team recap and randomized Speaker.
+6. Repeat one Alliance flow with 6 players. Restart the bot during pairing and during drafting;
+   confirm `/setup` resumes the same pair/turn. Use `/alliancename` again after pairing to verify
+   post-pair renaming.
+
+### 7.5 Commands, stale controls, and recovery
+
+1. In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
+   `/choice` with blank lines, and `/die 6`. Check the returned values and spoiler-hidden seeds.
+2. Exercise `/removeplayer`, `/claim`, and `/alliancename` with an unknown name, an ambiguous name,
+   and missing arguments. Confirm each error is clear and the setup remains unchanged.
+3. Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
+   slice, and seat. Confirm dependent choices are rewound in order.
+4. Press an old inline button after another action and press the same current button twice. Confirm
+   stale and duplicate presses are rejected and only one choice is recorded.
+5. Start a second generation while the first is running. Confirm the older result cannot replace
+   the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
+   `/result` recover the expected state.
+6. Try an 8-player Alliance roster and confirm the bot reports unsupported 8-player geometry
+   instead of attempting generation.
+
+### 7.6 Deployment smoke test
+
+1. On the deployment VM, pull the release, rebuild the image, and restart the service. Follow logs
+   with `docker compose logs -f` and confirm startup, migrations, and health checks succeed.
+2. Complete a small setup, restart the container, and confirm the `/data` database and active setup
+   survive. Stop and start the container once more to verify the mounted volume is persistent.
+3. Inspect logs for errors and confirm that neither `BOT_TOKEN` nor private message bodies appear.
+   Keep the seed, chat, and any issue link in the `Notes` field below.
 
 Notes:
 
