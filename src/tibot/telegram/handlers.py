@@ -55,7 +55,7 @@ HELP_TEXT = (
     "/generate [SEED] [factions=N] [slices=N] - generate with overrides\n"
     "/board [SEED] - generate only a whole board\n"
     "/claim NAME - claim a placeholder\n"
-    "/randomplayer - choose a random roster player\n"
+    "/randomplayer - choose a random player from the active or last completed roster\n"
     "/choice - choose from non-empty lines\n"
     "/die N - roll a number from 1 through N\n"
     "/version - show the current bot version\n"

@@ -201,8 +201,8 @@ Name a team at any point with:
 Eight-player rosters and pairing are supported, but generation currently reports that 8-player
 geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator is added.
 
-`/randomplayer` chooses a random player from the active roster, while `/result` republishes the latest
-setup and board.
+`/randomplayer` chooses a random player from the active roster, or from the last completed setup
+when no setup is current. `/result` republishes the latest setup and board.
 
 Use `/version` to confirm which bot build is running:
 

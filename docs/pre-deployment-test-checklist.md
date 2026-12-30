@@ -113,7 +113,8 @@ Notes:
 ## 6. Commands and resilience
 
 - [x] `/help` lists the current commands and `/version` reports the package version (automated response test).
-- [x] `/randomplayer` selects only from the active roster (automated roster test).
+- [x] `/randomplayer` selects from the active roster and falls back to the last completed roster
+      when no setup is current (automated persistence coverage).
 - [x] `/choice` ignores empty lines and selects from the remaining non-empty lines (automated parser/domain tests).
 - [x] `/die N` returns a value from 1 through N and rejects invalid N values (automated domain validation test).
 - [x] `/generate SEED factions=N slices=N` works during the roster phase (automated parser and service workflow tests).
