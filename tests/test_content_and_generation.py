@@ -114,6 +114,24 @@ def test_empty_generation_board_has_numbered_seat_geometry(
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_four_player_slice_placeholders_use_slice_home_numbers(
+    catalog: ContentCatalog,
+) -> None:
+    generator = SetupGenerator(catalog)
+    board = generator.empty_board(4, slices=True)
+    renderer = BoardRenderer(catalog.tile_image_dir)
+    homes = tuple(
+        tile.position
+        for tile in board.tiles
+        if tile.role in {BoardRole.HOME_PLACEHOLDER, BoardRole.HOME_SYSTEM}
+    )
+    placeholder = next(
+        tile for tile in board.tiles if tile.role is BoardRole.HOME_PLACEHOLDER
+    )
+    _, caption = renderer._tile_image(placeholder, homes, (100, 100))
+    assert caption == "SEAT 1"
+
+
 @pytest.mark.parametrize(
     ("player_count", "blue", "red", "anomalies"),
     ((3, 14, 10, 6), (4, 20, 12, 9), (5, 15, 10, 5), (6, 18, 12, 6)),

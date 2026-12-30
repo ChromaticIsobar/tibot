@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from tibot.domain.layouts import layout_for, path_from_center, slice_preview_positions
+from tibot.domain.layouts import path_from_center, slice_preview_positions
 from tibot.domain.models import BoardLayout, BoardPosition, BoardRole, BoardTile
 
 _SQRT_3 = math.sqrt(3)
@@ -50,7 +50,11 @@ class BoardRenderer:
             (max_x - min_x + 2 * margin, max_y - min_y + 2 * margin),
             (10, 13, 20, 255),
         )
-        homes = layout_for(board.player_count).homes
+        homes = tuple(
+            tile.position
+            for tile in board.tiles
+            if tile.role in {BoardRole.HOME_PLACEHOLDER, BoardRole.HOME_SYSTEM}
+        )
         for tile in visible:
             x, y = centers[tile.position]
             image, caption = self._tile_image(tile, homes, (tile_width, tile_height))
