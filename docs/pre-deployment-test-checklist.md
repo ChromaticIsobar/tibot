@@ -11,7 +11,7 @@ Status:
 
 ## Automated baseline
 
-- [x] `uv run pytest -q` (129 tests passing at the last audit)
+- [x] `uv run pytest -q` (131 tests passing at the last audit)
 - [x] `uv run ruff check src tests`
 - [x] `uv run mypy src`
 - [x] `uv lock --check`
@@ -39,7 +39,7 @@ Status:
 - [x] Pick faction, slice, and seat in different orders (automated service matrix).
 - [x] Pick once as the matching Telegram user and once as another joined user; verify the two log phrasings (automated log test).
 - [x] Confirm the current picker uses a Telegram handle when available and a name otherwise (automated view test).
-- [ ] Confirm a seat pick updates the board with the player name, then faction/slice picks refresh it again.
+- [x] Confirm a seat pick updates the board with the player name, then faction/slice picks refresh it again (automated renderer test).
 - [x] Confirm faction names are links and seed, score, and warnings are spoiler-hidden (automated view tests).
 - [x] Use **Undo last choice** repeatedly, then press **Start** (automated persistence test).
 - [x] Confirm seat 1 is Speaker and no random Speaker seed is shown for classic slices (automated completion matrix).
@@ -51,7 +51,7 @@ Notes:
 - [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player whole-board drafts.
 - [x] Run 3-, 4-, 5-, and 6-player whole-board setups (automated completion matrix).
 - [x] Confirm no empty board is posted before whole-board generation (automated view test).
-- [ ] Confirm the anonymous board is posted before the draft recap.
+- [x] Confirm the anonymous board is posted before the draft recap (automated message-order test).
 - [x] Confirm recap faction links do not create link previews during drafting (automated view test).
 - [x] Complete faction/seat drafting and press **Start** (automated completion matrix).
 - [x] Confirm Speaker is randomized and the Speaker seed is spoiler-hidden (automated completion/view tests).
