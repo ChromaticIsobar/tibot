@@ -196,24 +196,29 @@ callback was fixed and the live retest passed. Other board-only player counts re
 
 ### 7.4 Alliance mode
 
-1. Create a 4-player roster, choose **Alliance mode**, and name a team before pairing with
-   `/alliancename "Alice Example" "Bob Example" The Alliance`. Confirm the named recap uses
-   `The Alliance: Alice Example & Bob Example` without quotation marks.
-2. Repeat pairing once with **Random pairs** and once with **Manual pairs**. Confirm that any
-   joined user or chat administrator can press pairing controls and that the accountability text
-   changes only according to team membership and whether the team has a name.
-3. Run a free-seating slices draft. Confirm the draft is player-by-player, follows snake order,
-   and allows each player to choose faction, slice, and seat.
-4. Run an opposite-seating whole-board draft. Confirm the draft is pair-by-pair: choose opposite
-   seats, two factions, and the faction-to-seat assignment. Press **Undo last choice** during the
-   mapping phase and verify the pair turn and options return.
-5. Run an adjacent-seating slices draft. Try an invalid first seat, an invalid second seat, and a
-   seat that would make the remaining matching impossible; each must be rejected before selection.
-   Complete the pair's seat, faction, slice, and mapping choices, then press **Start** and verify
-   the final team recap and randomized Speaker.
-6. Repeat one Alliance flow with 6 players. Restart the bot during pairing and during drafting;
-   confirm `/setup` resumes the same pair/turn. Use `/alliancename` again after pairing to verify
-   post-pair renaming.
+- [ ] **7.4.1** Create a 4-player Alliance roster and verify team naming with
+      `/alliancename "Alice Example" "Bob Example" The Alliance` before and after pairing. Confirm
+      the recap uses `The Alliance: Alice Example & Bob Example` without quotation marks.
+- [ ] **7.4.2** Test **Random pairs** once and **Manual pairs** once. Confirm duplicate members and
+      duplicate team names are rejected, and that joined users and chat administrators can press
+      pairing controls. Check the two team-accountability message criteria: membership and name.
+- [ ] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order
+      and faction, slice, and seat choices. This covers the unconstrained individual draft path.
+- [ ] **7.4.4** Run a 4-player **opposite-seating slices** draft. Confirm pair turns, opposite-seat
+      choices, two factions, slice choices, faction/slice mappings, and pair-level undo.
+- [ ] **7.4.5** Run a 4-player **adjacent-seating slices** draft. Try an invalid first seat, an
+      invalid second seat, and a choice that makes the remaining matching impossible; each must be
+      rejected. Complete the draft and verify the final team recap and randomized Speaker.
+- [ ] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
+      behavior and six-player alliance pairing at the larger supported roster size.
+- [ ] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
+      matching, faction-to-seat mapping, restart/resume during pairing or drafting, and randomized
+      Speaker. This covers the larger geometry and pair-level whole-board path.
+
+The reduced matrix deliberately skips 4-player whole-board Alliance, 6-player slices, and
+6-player opposite seating: their generator, component choices, or mapping rules are covered by
+the corresponding 4-player slice and 6-player whole-board runs above. Repeat those combinations
+only when an exhaustive release rehearsal is desired.
 
 ### 7.5 Commands, stale controls, and recovery
 
