@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from random import Random
+from typing import TYPE_CHECKING
 
 from tibot.domain.models import (
     AlliancePair,
@@ -15,8 +16,14 @@ from tibot.domain.models import (
     PickKind,
 )
 
+if TYPE_CHECKING:
+    from tibot.infrastructure.database import GameRepository
+
 
 class AllianceDraftMixin:
+    if TYPE_CHECKING:
+        repository: GameRepository
+
     async def alliance_options(self, game: Game) -> dict[str, list[str]]:
         if game.alliance is None:
             return {}
@@ -359,9 +366,11 @@ class AllianceDraftMixin:
     def _remaining_adjacent_matching(
         self, game: Game, selected: set[int], current_pair_id: int
     ) -> bool:
+        if game.alliance is None:
+            return True
         used = self._reserved_seats(game, current_pair_id) | selected
         requirements: list[tuple[int, int | None]] = []
-        for pair in (game.alliance.pairs if game.alliance else []):
+        for pair in game.alliance.pairs:
             if pair.id == current_pair_id:
                 continue
             values = game.alliance.draft_values.get(str(pair.id), {})

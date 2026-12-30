@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
 import pytest
 
+from tibot import __version__
 from tibot.domain.content import ContentCatalog
 from tibot.domain.models import (
     AlliancePair,
     AllianceSeating,
     AllianceState,
+    BoardGeometry,
+    BoardLayout,
+    DraftState,
     Faction,
     Game,
     GameMode,
@@ -14,17 +21,23 @@ from tibot.domain.models import (
     GeneratedSetup,
     PickKind,
     Player,
+    Slice,
 )
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
+    HELP_TEXT,
     _alliance_pick_log_text,
     _choice_lines,
+    _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _send_game,
+    _send_slices,
     _setup_choice_log,
     _show_empty_board,
     _undo_arguments,
+    version_text,
 )
 from tibot.telegram.views import (
     alliance_draft_keyboard,
@@ -53,6 +66,36 @@ def test_setup_callbacks_are_typed_and_fit_telegram_limit() -> None:
 def test_mode_keyboard_offers_both_workflows() -> None:
     labels = [button.text for row in mode_keyboard().inline_keyboard for button in row]
     assert labels == ["Slices", "Whole board"]
+
+
+def test_whole_board_roster_offers_board_only_mode() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    labels = [
+        button.text
+        for row in roster_keyboard(game).inline_keyboard
+        for button in row
+    ]
+    assert "Board only (Twilight's Fall)" in labels
+
+
+def test_help_lists_registered_commands_and_version_uses_package_version() -> None:
+    for command in (
+        "/setup",
+        "/addplayer",
+        "/alliancename",
+        "/removeplayer",
+        "/undo",
+        "/generate",
+        "/board",
+        "/claim",
+        "/randomplayer",
+        "/choice",
+        "/die",
+        "/version",
+        "/result",
+    ):
+        assert command in HELP_TEXT
+    assert version_text() == f"TIBot version: {__version__}"
 
 
 def test_score_and_warnings_are_hidden_as_spoilers() -> None:
@@ -367,3 +410,78 @@ def test_undo_arguments_support_player_names_with_spaces() -> None:
     )
     with pytest.raises(ValueError, match="faction, slice, or seat"):
         _undo_arguments("Offline Player color")
+
+
+def test_generation_arguments_parse_seed_and_pool_overrides() -> None:
+    assert _generation_arguments("816 factions=7 slices=5") == (816, 7, 5)
+    assert _generation_arguments("slices=5 816 factions=7") == (816, 7, 5)
+    with pytest.raises(ValueError, match="Usage: /generate"):
+        _generation_arguments("816 817")
+
+
+def test_advanced_roster_keyboard_exposes_manual_and_generation_controls() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.ROSTER, 1, 1)
+    labels = [
+        button.text
+        for row in roster_keyboard(game, advanced=True).inline_keyboard
+        for button in row
+    ]
+    assert "Manual player" in labels
+    assert "Seed and pool sizes" in labels
+
+
+@pytest.mark.asyncio
+async def test_slice_publication_sends_each_image_with_summary_caption() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
+    game.setup = GeneratedSetup(
+        seed=7,
+        slices=[
+            Slice(1, ("19",), 5, 6),
+            Slice(2, ("20",), 7, 8),
+        ],
+    )
+    message = SimpleNamespace(answer_photo=AsyncMock())
+    service = SimpleNamespace(
+        render_slices=AsyncMock(return_value=[(1, b"png-1"), (2, b"png-2")])
+    )
+
+    await _send_slices(message, game, service)
+
+    assert message.answer_photo.await_count == 2
+    captions = [call.kwargs["caption"] for call in message.answer_photo.await_args_list]
+    assert captions == [
+        "<b>Slice 1</b>\n5 resources / 6 influence",
+        "<b>Slice 2</b>\n7 resources / 8 influence",
+    ]
+    filenames = [call.args[0].filename for call in message.answer_photo.await_args_list]
+    assert filenames == ["slice-1.png", "slice-2.png"]
+
+
+@pytest.mark.asyncio
+async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice")]
+    game.setup = GeneratedSetup(
+        seed=7,
+        board=BoardLayout(BoardGeometry.HEXAGON_6, 3),
+        order=[1],
+    )
+    events: list[str] = []
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=1),
+        answer_photo=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("board")),
+        answer=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("recap")),
+    )
+    service = SimpleNamespace(
+        render_result=AsyncMock(return_value=b"anonymous-board"),
+        repository=SimpleNamespace(
+            get_draft=AsyncMock(
+                return_value=DraftState((1,), (PickKind.FACTION, PickKind.SEAT))
+            ),
+            available_options=AsyncMock(return_value=[]),
+        ),
+    )
+
+    await _send_game(message, game, service)
+
+    assert events == ["board", "recap"]

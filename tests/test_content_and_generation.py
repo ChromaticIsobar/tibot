@@ -114,6 +114,23 @@ def test_empty_generation_board_has_numbered_seat_geometry(
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
 
 
+def test_four_player_slice_placeholders_use_slice_home_numbers(
+    catalog: ContentCatalog,
+) -> None:
+    generator = SetupGenerator(catalog)
+    board = generator.empty_board(4, slices=True)
+    renderer = BoardRenderer(catalog.tile_image_dir)
+    homes = slice_layout_for(4).homes
+    captions = []
+    for seat, position in enumerate(homes, 1):
+        placeholder = board.tile_at(position)
+        assert placeholder is not None
+        _, caption = renderer._tile_image(placeholder, homes, (100, 100))
+        captions.append(caption)
+        assert caption == f"SEAT {seat}"
+    assert captions == ["SEAT 1", "SEAT 2", "SEAT 3", "SEAT 4"]
+
+
 @pytest.mark.parametrize(
     ("player_count", "blue", "red", "anomalies"),
     ((3, 14, 10, 6), (4, 20, 12, 9), (5, 15, 10, 5), (6, 18, 12, 6)),
@@ -204,6 +221,40 @@ def test_slice_board_preview_appears_as_soon_as_a_player_gets_a_seat(
     preview = generator.preview_board(setup, players)
     assert preview is not None
     assert sum(tile.role is BoardRole.SYSTEM for tile in preview.tiles) == 9
+
+
+def test_slice_board_image_refreshes_for_seat_faction_and_slice_picks(
+    catalog: ContentCatalog,
+) -> None:
+    generator = SetupGenerator(catalog)
+    setup = generator.milty([1, 2, 3], seed=9)
+    renderer = BoardRenderer(catalog.tile_image_dir)
+    players = [Player(1, "Alice"), Player(2, "Bob"), Player(3, "Carol")]
+    players[0].seat = 1
+    seat_board = generator.preview_board(setup, players)
+    assert seat_board is not None
+    captions: list[str] = []
+
+    def capture_caption(image, position, caption, font_size, max_width) -> None:  # type: ignore[no-untyped-def]
+        captions.append(caption)
+
+    renderer._caption = capture_caption  # type: ignore[method-assign]
+    seat_image = renderer.render_board(
+        seat_board,
+        {slice_layout_for(3).homes[0]: players[0].display_name},
+    )
+    assert "Alice" in captions
+
+    players[0].faction = setup.factions[0].name
+    faction_board = generator.preview_board(setup, players)
+    assert faction_board is not None
+    faction_image = renderer.render_board(faction_board)
+
+    players[0].slice_id = setup.slices[0].id
+    slice_board = generator.preview_board(setup, players)
+    assert slice_board is not None
+    slice_image = renderer.render_board(slice_board)
+    assert seat_image != faction_image != slice_image
 
 
 def test_missing_submodule_has_actionable_error(tmp_path: Path) -> None:

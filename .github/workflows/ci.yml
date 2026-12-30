@@ -2,16 +2,23 @@ name: CI
 
 on:
   push:
+    branches:
+      - develop
+      - main
   pull_request:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
 
 jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6.1.0
         with:
           submodules: recursive
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: "3.12"
@@ -20,4 +27,3 @@ jobs:
       - run: uv run mypy src
       - run: uv run pytest -q
       - run: uv lock --check
-

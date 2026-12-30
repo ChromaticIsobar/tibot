@@ -92,6 +92,28 @@ async def test_joined_player_can_remove_exact_roster_name(tmp_path: Path) -> Non
         await service.remove_player(game, "Third", 11)
     await repository.close()
 
+
+@pytest.mark.asyncio
+async def test_roster_command_inputs_reject_malformed_or_ambiguous_references(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "command-errors.db")
+    game = await service.begin(-151, 11, "Alice", "alice", GameMode.MILTY)
+    game = await service.add_placeholder(game, "Bob")
+
+    with pytest.raises(ValueError, match="exactly one"):
+        await service.name_alliance(game, "Missing", "Bob", "Team")
+    with pytest.raises(ValueError, match="different players"):
+        await service.name_alliance(game, "Alice", "Alice", "Team")
+    with pytest.raises(ValueError, match="1 to 60"):
+        await service.name_alliance(game, "Alice", "Bob", " ")
+    with pytest.raises(ValueError, match="player name"):
+        await service.remove_player(game, "", 11)
+    with pytest.raises(ValueError, match="unclaimed placeholder"):
+        await repository.claim(game.id, "Missing", 22, "missing")
+    await repository.close()
+
+
 @pytest.mark.asyncio
 async def test_complete_milty_draft_and_reject_stale_revision(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "draft.db")

@@ -44,6 +44,28 @@ from tibot.telegram.views import mode_keyboard, seed_line
 
 logger = logging.getLogger(__name__)
 
+HELP_TEXT = (
+    "<b>TIBot</b> prepares 3-8 player Twilight Imperium games.\n\n"
+    "/setup - create or resume a setup\n"
+    "/addplayer NAME - add a handle or placeholder\n"
+    "/alliancename USER_A USER_B TEAM - name an alliance team\n"
+    "/removeplayer NAME - remove a roster player\n"
+    "/undo - undo the latest draft choice\n"
+    "/undo PLAYER CHOICE - rewind a specific faction, slice, or seat pick\n"
+    "/generate [SEED] [factions=N] [slices=N] - generate with overrides\n"
+    "/board [SEED] - generate only a whole board\n"
+    "/claim NAME - claim a placeholder\n"
+    "/randomplayer - choose a random roster player\n"
+    "/choice - choose from non-empty lines\n"
+    "/die N - roll a number from 1 through N\n"
+    "/version - show the current bot version\n"
+    "/result - show the active setup"
+)
+
+
+def version_text() -> str:
+    return f"TIBot version: {__version__}"
+
 
 
 def create_router(service: GameService) -> Router:
@@ -51,28 +73,11 @@ def create_router(service: GameService) -> Router:
 
     @router.message(Command("start", "help"))
     async def help_command(message: Message) -> None:
-        await message.answer(
-            "<b>TIBot</b> prepares 3-8 player Twilight Imperium games.\n\n"
-            "/setup - create or resume a setup\n"
-            "/addplayer NAME - add a handle or placeholder\n"
-            "/alliancename USER_A USER_B TEAM - name an alliance team\n"
-            "/removeplayer NAME - remove a roster player\n"
-            "/undo - undo the latest draft choice\n"
-            "/undo PLAYER CHOICE - rewind a specific faction, slice, or seat pick\n"
-            "/generate [SEED] [factions=N] [slices=N] - generate with overrides\n"
-            "/board [SEED] - generate only a whole board\n"
-            "/claim NAME - claim a placeholder\n"
-            "/randomplayer - choose a random roster player\n"
-            "/choice - choose from non-empty lines\n"
-            "/die N - roll a number from 1 through N\n"
-            "/version - show the current bot version\n"
-            "/result - show the active setup",
-            parse_mode="HTML",
-        )
+        await message.answer(HELP_TEXT, parse_mode="HTML")
 
     @router.message(Command("version"))
     async def version_command(message: Message) -> None:
-        await message.answer(f"TIBot version: {__version__}")
+        await message.answer(version_text())
 
     @router.message(Command("setup"))
     async def setup_command(message: Message, command: CommandObject) -> None:

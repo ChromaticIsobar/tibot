@@ -13,6 +13,7 @@ dist/
 data/
 .env
 .token
+.token.*
 *.db
 *.db-shm
 *.db-wal
