@@ -221,9 +221,9 @@ verified.
       invalid second seat, and a choice that makes the remaining matching impossible; each must be
       rejected. Complete the mapping, press **Start**, and verify the final team recap and
       seat-1 Speaker. Passed in the secondary Telegram test chat.
-- [ ] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
+- [x] **7.4.6** Run a 6-player **free-seating whole-board** draft. Confirm whole-board faction/seat
       behavior, six-player alliance pairing, **Start**, and randomized Speaker at the larger
-      supported roster size.
+      supported roster size. Passed in the secondary Telegram test chat.
 - [ ] **7.4.7** Run a 6-player **adjacent-seating whole-board** draft. Confirm constrained pair
       matching, faction-to-seat mapping, restart/resume during pairing or drafting, and randomized
       Speaker. This covers the larger geometry and pair-level whole-board path.
