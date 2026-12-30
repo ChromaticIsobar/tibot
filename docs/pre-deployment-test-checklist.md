@@ -22,6 +22,7 @@ Status:
 - [x] Alliance free-seating completion coverage for 4 and 6 players in slices and whole-board modes
 - [x] Six-player manual pairing and post-pair team naming coverage
 - [x] Alliance opposite/adjacent completion matrix for 4 and 6 players in slices and whole-board modes
+- [x] Concurrent duplicate-press and active-draft restart/resume coverage
 - [x] Telegram view tests for faction links, spoilers, recap text, keyboards, and choice logs
 - [ ] Docker image build and in-container smoke test (requires a running Docker engine)
 
@@ -120,6 +121,7 @@ Notes:
 - [ ] `/undo PLAYER CHOICE` rewinds the requested faction, slice, or seat and later dependent choices.
 - [ ] Press an old inline button after another action; verify it is rejected as stale and the current controls return.
 - [ ] Press the same inline button twice; verify only one choice is recorded.
+- [x] Automated persistence coverage rejects duplicate concurrent presses and resumes active drafts after restart.
 - [ ] Start a second generation while the first is running; verify the stale result cannot overwrite the newer setup.
 - [ ] Restart the bot during roster, pairing, draft, and completed states; verify `/setup` and `/result` recover the correct state.
 - [ ] Delete a disposable test database and confirm the next startup creates a clean schema.

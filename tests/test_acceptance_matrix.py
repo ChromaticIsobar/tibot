@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from tibot.domain.models import (
     PickKind,
 )
 from tibot.domain.rendering import BoardRenderer
-from tibot.infrastructure.database import GameRepository
+from tibot.infrastructure.database import ConflictError, GameRepository
 
 
 async def _service(path: Path) -> tuple[GameRepository, GameService]:
@@ -195,4 +196,47 @@ async def test_alliance_constrained_matrix_completes_and_maps_unique_choices(
     completed = await service.confirm_start(game, game.created_by)
     assert completed.status is GameStatus.COMPLETE
     assert completed.setup is not None and completed.setup.speaker_seed is not None
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_duplicate_concurrent_press_only_records_one_choice(tmp_path: Path) -> None:
+    path = tmp_path / "duplicate-press.db"
+    repository, service = await _service(path)
+    game = await _roster(service, 3, GameMode.WHOLE_BOARD)
+    game = await service.generate(game, seed=40_003)
+    draft = await repository.get_draft(game.id)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+
+    results = await asyncio.gather(
+        service.pick(game, PickKind.FACTION, option, game.created_by),
+        service.pick(game, PickKind.FACTION, option, game.created_by),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(result, Game) for result in results) == 1
+    assert sum(isinstance(result, ConflictError) for result in results) == 1
+    current = await repository.get_game(game.id)
+    assert current is not None
+    assert (await repository.get_draft(game.id)).pick_index == draft.pick_index + 1
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_active_draft_resumes_after_repository_restart(tmp_path: Path) -> None:
+    path = tmp_path / "restart-draft.db"
+    repository, service = await _service(path)
+    game = await _roster(service, 3, GameMode.MILTY)
+    game = await service.generate(game, seed=40_004)
+    draft = await repository.get_draft(game.id)
+    await repository.close()
+
+    repository, resumed_service = await _service(path)
+    resumed = await repository.get_active(game.chat_id)
+    assert resumed is not None and resumed.status is GameStatus.DRAFTING
+    resumed_draft = await repository.get_draft(resumed.id)
+    assert resumed_draft.pick_index == draft.pick_index
+    assert resumed_draft.current_player_id == draft.current_player_id
+    option = (await repository.available_options(resumed.id, PickKind.FACTION))[0]
+    updated = await resumed_service.pick(resumed, PickKind.FACTION, option, resumed.created_by)
+    assert updated.revision > resumed.revision
     await repository.close()
