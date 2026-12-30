@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
 import pytest
 
 from tibot import __version__
@@ -15,6 +18,7 @@ from tibot.domain.models import (
     GeneratedSetup,
     PickKind,
     Player,
+    Slice,
 )
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
@@ -25,6 +29,7 @@ from tibot.telegram.handlers import (
     _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _send_slices,
     _setup_choice_log,
     _show_empty_board,
     _undo_arguments,
@@ -57,6 +62,16 @@ def test_setup_callbacks_are_typed_and_fit_telegram_limit() -> None:
 def test_mode_keyboard_offers_both_workflows() -> None:
     labels = [button.text for row in mode_keyboard().inline_keyboard for button in row]
     assert labels == ["Slices", "Whole board"]
+
+
+def test_whole_board_roster_offers_board_only_mode() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    labels = [
+        button.text
+        for row in roster_keyboard(game).inline_keyboard
+        for button in row
+    ]
+    assert "Board only (Twilight's Fall)" in labels
 
 
 def test_help_lists_registered_commands_and_version_uses_package_version() -> None:
@@ -409,3 +424,30 @@ def test_advanced_roster_keyboard_exposes_manual_and_generation_controls() -> No
     ]
     assert "Manual player" in labels
     assert "Seed and pool sizes" in labels
+
+
+@pytest.mark.asyncio
+async def test_slice_publication_sends_each_image_with_summary_caption() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
+    game.setup = GeneratedSetup(
+        seed=7,
+        slices=[
+            Slice(1, ("19",), 5, 6),
+            Slice(2, ("20",), 7, 8),
+        ],
+    )
+    message = SimpleNamespace(answer_photo=AsyncMock())
+    service = SimpleNamespace(
+        render_slices=AsyncMock(return_value=[(1, b"png-1"), (2, b"png-2")])
+    )
+
+    await _send_slices(message, game, service)
+
+    assert message.answer_photo.await_count == 2
+    captions = [call.kwargs["caption"] for call in message.answer_photo.await_args_list]
+    assert captions == [
+        "<b>Slice 1</b>\n5 resources / 6 influence",
+        "<b>Slice 2</b>\n7 resources / 8 influence",
+    ]
+    filenames = [call.args[0].filename for call in message.answer_photo.await_args_list]
+    assert filenames == ["slice-1.png", "slice-2.png"]
