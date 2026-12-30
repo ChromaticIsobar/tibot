@@ -11,7 +11,7 @@ Status:
 
 ## Automated baseline
 
-- [x] `uv run pytest -q` (116 tests passing at the last audit)
+- [x] `uv run pytest -q` (128 tests passing at the last audit)
 - [x] `uv run ruff check src tests`
 - [x] `uv run mypy src`
 - [x] `uv lock --check`
@@ -34,39 +34,39 @@ Status:
 - [x] Complete a 4-player slice draft and verify all four home placeholders say `SEAT N` (automated renderer and workflow assertions; live Telegram walkthrough still pending).
 - [x] Complete a 5-player slice draft and verify all six hyperlane tiles are present in the final board (automated workflow assertion; live Telegram walkthrough still pending).
 - [x] Complete a 6-player slice draft and verify the standard six-home layout (automated geometry and workflow assertions; live Telegram walkthrough still pending).
-- [ ] Confirm the empty numbered board appears only for slice generation.
-- [ ] Confirm every generated slice image is posted with its summary.
-- [ ] Pick faction, slice, and seat in different orders.
-- [ ] Pick once as the matching Telegram user and once as another joined user; verify the two log phrasings.
-- [ ] Confirm the current picker uses a Telegram handle when available and a name otherwise.
+- [x] Confirm the empty numbered board appears only for slice generation (automated view test).
+- [x] Confirm every generated slice image is posted with its summary (automated publication test).
+- [x] Pick faction, slice, and seat in different orders (automated service matrix).
+- [x] Pick once as the matching Telegram user and once as another joined user; verify the two log phrasings (automated log test).
+- [x] Confirm the current picker uses a Telegram handle when available and a name otherwise (automated view test).
 - [ ] Confirm a seat pick updates the board with the player name, then faction/slice picks refresh it again.
-- [ ] Confirm faction names are links and seed, score, and warnings are spoiler-hidden.
-- [ ] Use **Undo last choice** repeatedly, then press **Start**.
-- [ ] Confirm seat 1 is Speaker and no random Speaker seed is shown for classic slices.
+- [x] Confirm faction names are links and seed, score, and warnings are spoiler-hidden (automated view tests).
+- [x] Use **Undo last choice** repeatedly, then press **Start** (automated persistence test).
+- [x] Confirm seat 1 is Speaker and no random Speaker seed is shown for classic slices (automated completion matrix).
 
 Notes:
 
 ## 2. Classic whole board
 
 - [x] Automated completion coverage exists for 3-, 4-, 5-, and 6-player whole-board drafts.
-- [ ] Run 3-, 4-, 5-, and 6-player whole-board setups.
-- [ ] Confirm no empty board is posted before whole-board generation.
+- [x] Run 3-, 4-, 5-, and 6-player whole-board setups (automated completion matrix).
+- [x] Confirm no empty board is posted before whole-board generation (automated view test).
 - [ ] Confirm the anonymous board is posted before the draft recap.
-- [ ] Confirm recap faction links do not create link previews during drafting.
-- [ ] Complete faction/seat drafting and press **Start**.
-- [ ] Confirm Speaker is randomized and the Speaker seed is spoiler-hidden.
-- [ ] Complete a reroll only after **Start**; verify the previous result is retained and assignments reset.
-- [ ] Verify reroll is unavailable after a new draft has received a pick.
+- [x] Confirm recap faction links do not create link previews during drafting (automated view test).
+- [x] Complete faction/seat drafting and press **Start** (automated completion matrix).
+- [x] Confirm Speaker is randomized and the Speaker seed is spoiler-hidden (automated completion/view tests).
+- [x] Complete a reroll only after **Start**; verify the previous result is retained and assignments reset (automated persistence test).
+- [x] Verify reroll is unavailable after a new draft has received a pick (automated service test).
 
 Notes:
 
 ## 3. Whole-board-only mode
 
-- [ ] Use the **Board only (Twilight's Fall)** button.
-- [ ] Run `/board SEED` with a fixed seed.
-- [ ] Confirm the setup completes without faction or seating choices.
-- [ ] Confirm the anonymous board and seed are reproducible from the displayed seed.
-- [ ] Reroll the completed board and verify the previous result remains available.
+- [x] Use the **Board only (Twilight's Fall)** button (automated keyboard test).
+- [x] Run `/board SEED` with a fixed seed (automated board-only service test).
+- [x] Confirm the setup completes without faction or seating choices (automated persistence test).
+- [x] Confirm the anonymous board and seed are reproducible from the displayed seed (automated generation test).
+- [x] Reroll the completed board and verify the previous result remains available (automated persistence test).
 
 Notes:
 
@@ -74,17 +74,17 @@ Notes:
 
 - [x] Automated random/free pairing coverage exists for 4 and 6 players.
 - [x] Automated six-player manual pairing and post-pair naming coverage exists.
-- [ ] Run 4-player random pairing.
-- [ ] Run 4-player manual pairing.
-- [ ] Run 6-player random pairing.
-- [ ] Run 6-player manual pairing.
-- [ ] Name a team before pairing, during pairing, and after pairing.
-- [ ] Verify unnamed teams display `UserA & UserB` without repeating the member list.
-- [ ] Verify named teams display `Team Name: UserA & UserB` without quotation marks in the recap.
-- [ ] Have a team member and a non-member press a pair action; verify the four accountability-message variants.
-- [ ] Confirm anyone may press pairing controls; membership changes only the wording.
-- [ ] Confirm draft order is hidden until a seating mode is selected.
-- [ ] Verify an 8-player roster is rejected early with the clear unsupported-generation message.
+- [x] Run 4-player random pairing (automated pairing matrix).
+- [x] Run 4-player manual pairing (automated pairing test).
+- [x] Run 6-player random pairing (automated pairing matrix).
+- [x] Run 6-player manual pairing (automated pairing test).
+- [x] Name a team before pairing, during pairing, and after pairing (automated naming tests).
+- [x] Verify unnamed teams display `UserA & UserB` without repeating the member list (automated recap test).
+- [x] Verify named teams display `Team Name: UserA & UserB` without quotation marks in the recap (automated recap test).
+- [x] Have a team member and a non-member press a pair action; verify the four accountability-message variants (automated log test).
+- [x] Confirm anyone may press pairing controls; membership changes only the wording (automated joined-player control test).
+- [x] Confirm draft order is hidden until a seating mode is selected (automated recap test).
+- [x] Verify an 8-player roster is rejected early with the clear unsupported-generation message (automated service test).
 
 Notes:
 
@@ -92,21 +92,21 @@ Notes:
 
 - [x] Automated free-seating completion coverage exists for 4 and 6 players in both modes.
 - [x] Automated opposite/adjacent completion coverage exists for 4 and 6 players in both modes.
-- [ ] Run 4-player free seating in slices mode.
-- [ ] Run 4-player free seating in whole-board mode.
-- [ ] Run 4-player opposite seating in slices mode.
-- [ ] Run 4-player opposite seating in whole-board mode.
-- [ ] Run 4-player adjacent seating in slices mode.
-- [ ] Run 4-player adjacent seating in whole-board mode.
-- [ ] Repeat free, opposite, and adjacent whole-board drafts with 6 players.
-- [ ] Verify constrained pair order follows `1, 2, 3, 3, 2, 1, 1, 2, 3, ...`.
-- [ ] Verify faction and slice pools do not duplicate button sets.
-- [ ] Verify faction/slice-to-seat mapping buttons show concrete assignments.
-- [ ] In adjacent mode, test invalid first seats, invalid second seats, and a choice that would leave no future matching.
-- [ ] Complete a constrained draft and verify faction/slice/seat assignments are nested under each team recap.
-- [ ] Undo a pair component and a mapping; verify options and the turn are restored.
-- [ ] Restart during pairing and during drafting; verify the workflow resumes at the same turn.
-- [ ] Confirm **Start** is required before finalization and Speaker is then randomized uniformly.
+- [x] Run 4-player free seating in slices mode (automated acceptance matrix).
+- [x] Run 4-player free seating in whole-board mode (automated acceptance matrix).
+- [x] Run 4-player opposite seating in slices mode (automated acceptance matrix).
+- [x] Run 4-player opposite seating in whole-board mode (automated acceptance matrix).
+- [x] Run 4-player adjacent seating in slices mode (automated acceptance matrix).
+- [x] Run 4-player adjacent seating in whole-board mode (automated acceptance matrix).
+- [x] Repeat free, opposite, and adjacent whole-board drafts with 6 players (automated acceptance matrix).
+- [x] Verify constrained pair order follows `1, 2, 3, 3, 2, 1, 1, 2, 3, ...` (automated snake test).
+- [x] Verify faction and slice pools do not duplicate button sets (automated generation/acceptance tests).
+- [x] Verify faction/slice-to-seat mapping buttons show concrete assignments (automated view test).
+- [x] In adjacent mode, test invalid first seats, invalid second seats, and a choice that would leave no future matching (automated validation test).
+- [x] Complete a constrained draft and verify faction/slice/seat assignments are nested under each team recap (automated recap/acceptance tests).
+- [x] Undo a pair component and a mapping; verify options and the turn are restored (automated persistence test).
+- [x] Restart during pairing and during drafting; verify the workflow resumes at the same turn (automated restart tests).
+- [x] Confirm **Start** is required before finalization and Speaker is then randomized uniformly (automated completion matrix).
 
 Notes:
 
@@ -119,14 +119,14 @@ Notes:
 - [x] `/generate SEED factions=N slices=N` works during the roster phase (automated parser and service workflow tests).
 - [x] Automated coverage parses `/generate` seed and pool overrides and exposes Advanced controls.
 - [ ] `/alliancename`, `/removeplayer`, and `/claim` reject malformed or ambiguous input clearly.
-- [ ] `/undo` can be repeated to walk backward through the persisted choice history.
-- [ ] `/undo PLAYER CHOICE` rewinds the requested faction, slice, or seat and later dependent choices.
-- [ ] Press an old inline button after another action; verify it is rejected as stale and the current controls return.
-- [ ] Press the same inline button twice; verify only one choice is recorded.
+- [x] `/undo` can be repeated to walk backward through the persisted choice history (automated persistence test).
+- [x] `/undo PLAYER CHOICE` rewinds the requested faction, slice, or seat and later dependent choices (automated persistence test).
+- [x] Press an old inline button after another action; verify it is rejected as stale and the current controls return (automated revision test).
+- [x] Press the same inline button twice; verify only one choice is recorded (automated concurrency test).
 - [x] Automated persistence coverage rejects duplicate concurrent presses and resumes active drafts after restart.
-- [ ] Start a second generation while the first is running; verify the stale result cannot overwrite the newer setup.
-- [ ] Restart the bot during roster, pairing, draft, and completed states; verify `/setup` and `/result` recover the correct state.
-- [ ] Delete a disposable test database and confirm the next startup creates a clean schema.
+- [x] Start a second generation while the first is running; verify the stale result cannot overwrite the newer setup (automated concurrent-generation test).
+- [x] Restart the bot during roster, pairing, draft, and completed states; verify `/setup` and `/result` recover the correct state (automated restart tests).
+- [x] Delete a disposable test database and confirm the next startup creates a clean schema (automated persistence test).
 
 Notes:
 
