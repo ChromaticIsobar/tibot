@@ -129,8 +129,15 @@ async def _apply_setup_action(
     raise ValueError("Unknown setup action")
 
 
-async def _send_game(message: Message, game: Game, service: GameService) -> None:
-    await _send_board(message, game, service)
+async def _send_game(
+    message: Message,
+    game: Game,
+    service: GameService,
+    *,
+    publish_board: bool = True,
+) -> None:
+    if publish_board:
+        await _send_board(message, game, service)
     draft_player, markup = await _screen(game, service)
     control = await message.answer(
         game_text(game, draft_player),

@@ -538,3 +538,8 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
     await _send_game(message, game, service)
 
     assert events == ["board", "recap"]
+
+    events.clear()
+    await _send_game(message, game, service, publish_board=False)
+
+    assert events == ["recap"]

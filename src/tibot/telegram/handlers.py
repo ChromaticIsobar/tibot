@@ -186,12 +186,12 @@ def create_router(service: GameService) -> Router:
                     "Usage: /alliancename TEAM | /alliancename USER TEAM | "
                     "/alliancename USER_A USER_B TEAM"
                 )
-            await _send_game(message, updated, service)
+            await _send_game(message, updated, service, publish_board=False)
         except ValueError as exc:
             await message.answer(html.escape(str(exc)))
             current = await service.repository.get_active(message.chat.id)
             if current is not None:
-                await _send_game(message, current, service)
+                await _send_game(message, current, service, publish_board=False)
 
     @router.message(Command("generate"))
     async def generate_command(message: Message, command: CommandObject) -> None:
