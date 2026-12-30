@@ -152,16 +152,20 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
 
 ### 7.2 Classic slices
 
-1. Make a 3-player roster and start a slices setup. Confirm that the empty board with numbered
-   seats appears before generation and that the generated slice choices are posted as images.
-2. Pick faction, slice, and seat in different orders. Confirm the recap, current-picker handle,
-   choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
-3. Press **Undo last choice** twice, then make the choices again and press **Start**. Confirm that
-   seat 1 is Speaker and that the final board is posted.
-4. Repeat with 4, 5, and 6 players. For 4 players check every unassigned home says `SEAT N`; for
-   5 players check all six hyperlanes; for 6 players check the six-home layout. In each run, make
-   one choice as the matching Telegram user and one as another joined user and check both log
-   phrasings.
+- [x] **7.2.1** Make a 3-player roster and start a slices setup. Confirm that the empty board with
+      numbered seats appears before generation and that the generated slice choices are posted as
+      images.
+- [x] **7.2.2** Pick faction, slice, and seat in different orders. Confirm the recap, current-picker
+      handle, choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
+- [x] **7.2.3** Press **Undo last choice** twice, then make the choices again and press **Start**.
+      Confirm that seat 1 is Speaker and that the final board is posted.
+- [ ] **7.2.4** Repeat with 4, 5, and 6 players. For 4 players check every unassigned home says
+      `SEAT N`; for 5 players check all six hyperlanes; for 6 players check the six-home layout.
+      In each run, make one choice as the matching Telegram user and one as another joined user
+      and check both log phrasings.
+
+Notes: 2026-12-30, secondary Telegram test chat: 7.2.1–7.2.3 passed. Faction wiki links were
+clickable, but recap messages showed unwanted previews; fixed in `🐛 Disable wiki previews in recaps`.
 
 ### 7.3 Classic whole board and board-only
 
