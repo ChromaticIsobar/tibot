@@ -175,15 +175,15 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
 
 ### 7.3 Classic whole board and board-only
 
-1. Send `/setup new`, choose **Whole board**, and add 3-6 players. Generate the setup and confirm
-   that no empty numbered board is posted first.
-2. Confirm the anonymous board appears before the draft recap, the faction pool is visible, and
-   faction links do not create previews in the recap. Complete faction and seat picks, press
-   **Start**, and verify the randomized Speaker and spoiler-hidden Speaker seed.
-3. Start another whole-board setup, choose **Board only (Twilight's Fall)**, and confirm that it
-   publishes the board without faction or seating controls. Run `/board 12345` (or use a fixed
-   seed through **Advanced commands**) and verify that repeating the seed reproduces the layout.
-4. Complete a board-only reroll and use `/result` to confirm that the latest result is available.
+- [x] **7.3.1** Run a 3-player whole-board setup from roster through **Start**. Confirm that no
+      empty numbered board is posted first, the anonymous board and faction pool are visible,
+      recap links do not preview, and the randomized Speaker is shown with a spoiler-hidden seed.
+- [ ] **7.3.2** Repeat the whole-board draft with 4, 5, and 6 players.
+- [ ] **7.3.3** Start a **Board only (Twilight's Fall)** setup and confirm that it publishes the
+      board without faction or seating controls. Run `/board 12345` and verify reproducibility.
+- [ ] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
+
+Note: The 3-player whole-board walkthrough passed in the secondary Telegram test chat.
 
 ### 7.4 Alliance mode
 
