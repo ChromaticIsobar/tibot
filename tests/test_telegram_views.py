@@ -340,6 +340,24 @@ def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
     assert "2. Alice &amp; Bob" in text
 
 
+def test_constrained_alliance_current_pick_uses_member_handles() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Alice Example", telegram_username="alice"),
+        Player(2, "Offline Player"),
+    ]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2), "The Alliance")],
+        turns=[{"pair_id": 1, "step": "seat_pair"}],
+    )
+
+    text = game_text(game)
+
+    assert 'Current pick: <b>"The Alliance" (@alice &amp; Offline Player)</b>' in text
+
+
 def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]

@@ -27,6 +27,12 @@ def mode_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def _player_label(player: Player) -> str:
+    if player.telegram_username:
+        return f"@{html.escape(player.telegram_username.lstrip('@'))}"
+    return html.escape(player.display_name).replace("@", "&#64;")
+
+
 def game_text(game: Game, draft_player: Player | None = None) -> str:
     title = "Slices" if game.mode is GameMode.MILTY else "Whole board"
     lines = [f"<b>{title}</b>", f"Status: {game.status.value.replace('_', ' ').title()}", ""]
@@ -57,11 +63,7 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
             lines.append(f"- {label}: {members}" if pair.name else f"- {label}")
             lines.extend(f"  - {detail}" for detail in details)
     if draft_player is not None:
-        picker = (
-            f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
-            if draft_player.telegram_username
-            else html.escape(draft_player.display_name).replace("@", "&#64;")
-        )
+        picker = _player_label(draft_player)
         lines.extend(("", f"Current pick: <b>{picker}</b>"))
     elif (
         game.status is GameStatus.DRAFTING
@@ -76,8 +78,12 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         pair = next(
             item for item in game.alliance.pairs if item.id == int(turn["pair_id"])
         )
-        names = {player.id: player.display_name for player in game.players}
-        members = " & ".join(names[player_id] for player_id in pair.player_ids)
+        members = " & ".join(
+            _player_label(
+                next(player for player in game.players if player.id == player_id)
+            )
+            for player_id in pair.player_ids
+        )
         team = (
             f'"{html.escape(pair.name)}" ({members})'
             if pair.name
