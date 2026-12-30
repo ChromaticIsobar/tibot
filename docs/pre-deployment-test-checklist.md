@@ -208,9 +208,10 @@ verified.
       covered automatically by the Telegram view tests; no separate manual repetition is needed.
 - [ ] **7.4.2c** Confirm duplicate members are rejected, and that joined users and chat
       administrators can press pairing and pair-draft controls.
-- [ ] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order,
+- [x] **7.4.3** Run a 4-player **free-seating slices** draft. Confirm player-by-player snake order,
       faction, slice, and seat choices, then press **Start** and verify seat 1 is Speaker.
-      This covers the unconstrained individual draft path.
+      This covers the unconstrained individual draft path. Passed in the secondary Telegram test
+      chat.
 - [ ] **7.4.4** Run a 4-player **opposite-seating slices** draft. Confirm pair turns, opposite-seat
       choices, two factions, slice choices, faction/slice mappings, pair-level undo, and **Start**.
       Confirm faction links remain clickable but the accountability log does not preview the wiki.
