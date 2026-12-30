@@ -149,20 +149,44 @@ class AlliancePairingMixin:
     ) -> Game:
         if game.status not in {GameStatus.ROSTER, GameStatus.PAIRING, GameStatus.DRAFTING}:
             raise ValueError("There is no active alliance setup")
-        def resolve(reference: str) -> Player:
-            wanted = reference.strip().removeprefix("@").casefold()
-            matches = [
-                player for player in game.players
-                if wanted in {
-                    player.display_name.strip().removeprefix("@").casefold(),
-                    (player.telegram_username or "").strip().removeprefix("@").casefold(),
-                }
-            ]
-            if len(matches) != 1:
-                raise ValueError(f"User reference must match exactly one player: {reference}")
-            return matches[0]
-        first_player = resolve(first)
-        second_player = resolve(second)
+        first_player = self._resolve_player(game, first)
+        second_player = self._resolve_player(game, second)
+        return await self._set_alliance_name(game, first_player, second_player, name)
+
+    async def name_alliance_for_member(
+        self, game: Game, member: str, name: str
+    ) -> Game:
+        """Name the already-assigned team containing one roster member."""
+        member_player = self._resolve_player(game, member)
+        if member_player.id is None or game.alliance is None:
+            raise ValueError("That player is not assigned to a team yet")
+        pair = next(
+            (item for item in game.alliance.pairs if member_player.id in item.player_ids),
+            None,
+        )
+        if pair is None:
+            raise ValueError("That player is not assigned to a team yet")
+        other_id = next(player_id for player_id in pair.player_ids if player_id != member_player.id)
+        other_player = next(player for player in game.players if player.id == other_id)
+        return await self._set_alliance_name(game, member_player, other_player, name)
+
+    @staticmethod
+    def _resolve_player(game: Game, reference: str) -> Player:
+        wanted = reference.strip().removeprefix("@").casefold()
+        matches = [
+            player for player in game.players
+            if wanted in {
+                player.display_name.strip().removeprefix("@").casefold(),
+                (player.telegram_username or "").strip().removeprefix("@").casefold(),
+            }
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"User reference must match exactly one player: {reference}")
+        return matches[0]
+
+    async def _set_alliance_name(
+        self, game: Game, first_player: Player, second_player: Player, name: str
+    ) -> Game:
         if (
             first_player.id is None
             or second_player.id is None
@@ -172,8 +196,9 @@ class AlliancePairingMixin:
         normalized = name.strip()
         if not normalized or len(normalized) > 60:
             raise ValueError("Team names must contain 1 to 60 characters")
-        alliance = game.alliance or AllianceState(stage="method", seed=secrets.randbits(63))
-        key = self._pair_key(first_player.id, second_player.id)
+        alliance = game.alliance
+        if alliance is None or not alliance.pairs:
+            raise ValueError("Teams must be assigned before naming them")
         pair = next(
             (
                 item
@@ -183,16 +208,25 @@ class AlliancePairingMixin:
             None,
         )
         if pair is None:
+            first_team = next(
+                (item for item in alliance.pairs if first_player.id in item.player_ids),
+                None,
+            )
+            second_team = next(
+                (item for item in alliance.pairs if second_player.id in item.player_ids),
+                None,
+            )
+            if first_team is not None and second_team is not None:
+                raise ValueError(
+                    "Those players are on different teams; name a team using one member"
+                )
             if any(
-                pending.casefold() == normalized.casefold()
-                for pending in alliance.pending_names.values()
-            ) or any(
                 item.name
                 and item.name.casefold() == normalized.casefold()
                 for item in alliance.pairs
             ):
                 raise ValueError("That team name is already in use")
-            alliance.pending_names[key] = normalized
+            raise ValueError("Those players are not on the same team")
         else:
             if any(
                 item.id != pair.id
