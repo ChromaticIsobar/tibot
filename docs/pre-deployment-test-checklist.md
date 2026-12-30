@@ -24,6 +24,7 @@ Status:
 - [x] Alliance opposite/adjacent completion matrix for 4 and 6 players in slices and whole-board modes
 - [x] Concurrent duplicate-press and active-draft restart/resume coverage
 - [x] Telegram view tests for faction links, spoilers, recap text, keyboards, and choice logs
+- [x] Command argument parsing and Advanced roster keyboard coverage
 - [ ] Docker image build and in-container smoke test (requires a running Docker engine)
 
 ## 1. Classic slices
@@ -116,6 +117,7 @@ Notes:
 - [ ] `/choice` ignores empty lines and selects from the remaining non-empty lines.
 - [ ] `/die N` returns a value from 1 through N and rejects invalid N values.
 - [ ] `/generate SEED factions=N slices=N` works during the roster phase.
+- [x] Automated coverage parses `/generate` seed and pool overrides and exposes Advanced controls.
 - [ ] `/alliancename`, `/removeplayer`, and `/claim` reject malformed or ambiguous input clearly.
 - [ ] `/undo` can be repeated to walk backward through the persisted choice history.
 - [ ] `/undo PLAYER CHOICE` rewinds the requested faction, slice, or seat and later dependent choices.

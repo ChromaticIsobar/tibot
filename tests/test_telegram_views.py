@@ -20,6 +20,7 @@ from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
     _alliance_pick_log_text,
     _choice_lines,
+    _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
     _setup_choice_log,
@@ -367,3 +368,21 @@ def test_undo_arguments_support_player_names_with_spaces() -> None:
     )
     with pytest.raises(ValueError, match="faction, slice, or seat"):
         _undo_arguments("Offline Player color")
+
+
+def test_generation_arguments_parse_seed_and_pool_overrides() -> None:
+    assert _generation_arguments("816 factions=7 slices=5") == (816, 7, 5)
+    assert _generation_arguments("slices=5 816 factions=7") == (816, 7, 5)
+    with pytest.raises(ValueError, match="Usage: /generate"):
+        _generation_arguments("816 817")
+
+
+def test_advanced_roster_keyboard_exposes_manual_and_generation_controls() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.ROSTER, 1, 1)
+    labels = [
+        button.text
+        for row in roster_keyboard(game, advanced=True).inline_keyboard
+        for button in row
+    ]
+    assert "Manual player" in labels
+    assert "Seed and pool sizes" in labels
