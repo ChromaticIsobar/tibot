@@ -137,13 +137,18 @@ client rendering, or the deployed service.
 
 ### 7.1 Prepare the test chat
 
-1. Use only the secondary bot token and secondary Telegram group. Do not use the production
-   database or invite the production bot to this chat.
-2. Send `/version` and `/help`. Confirm the expected version and the commands currently exposed.
-3. Send `/setup new`, choose **Slices**, and use the roster controls to remove any leftover
-   players. Add the test users through **Join** or **Manual player**. Confirm that **Join** and
-   **Leave** each leave a message trace in the chat, while `/addplayer` remains visible as the
-   command message. Record the seed shown by each run so failures can be reproduced.
+- [x] **7.1.1** Use only the secondary bot token and secondary Telegram group. Do not use the
+      production database or invite the production bot to this chat.
+- [x] **7.1.2** Send `/version` and `/help`. Confirm the expected version and the commands
+      currently exposed.
+- [x] **7.1.3** Send `/setup new`, choose **Slices**, and use the roster controls to remove any
+      leftover players. Add test users through **Join** or **Manual player**. Confirm that **Join**
+      and **Leave** each leave a message trace, duplicate joins are rejected, and `/addplayer`
+      remains visible as the command message. Record the seed shown by each run so failures can
+      be reproduced.
+
+Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection, Leave,
+`/addplayer`, `/removeplayer`, and the refreshed roster were verified.
 
 ### 7.2 Classic slices
 
