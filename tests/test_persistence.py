@@ -157,8 +157,8 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
 
     first_options = await service.alliance_options(game)
-    assert list(first_options) == ["seat_pair"]
-    game = await service.alliance_pick(game, "seat_pair", first_options["seat_pair"][0], 1)
+    assert {"seat_pair", "faction1", "faction2"}.issubset(first_options)
+    game = await service.alliance_pick(game, "faction1", first_options["faction1"][0], 1)
 
     while game.alliance is not None and not game.alliance.complete:
         options = await service.alliance_options(game)

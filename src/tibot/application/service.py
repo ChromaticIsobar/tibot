@@ -330,9 +330,13 @@ class GameService:
         steps = self._alliance_pair_steps(game.alliance, pair.id)
         base_steps = steps[0]
         mapping_steps = steps[1]
+        if turn.get("step") == "components":
+            missing = [step for step in base_steps if step not in values]
+            return {
+                step: await self._alliance_step_options(game, pair, step, values)
+                for step in missing
+            }
         step = str(turn["step"])
-        if step in base_steps:
-            return {step: await self._alliance_step_options(game, pair, step, values)}
         if step in mapping_steps:
             return {step: ["same", "swap"]}
         return {}
@@ -367,9 +371,9 @@ class GameService:
             AllianceSeating.ADJACENT,
         }:
             return
-        if not alliance.turns or not any(
-            item.get("step") == "components" for item in alliance.turns
-        ):
+        if not alliance.turns:
+            return
+        if any(item.get("step") == "components" for item in alliance.turns):
             return
         alliance.turns = self._alliance_turns(game, alliance.seating)
         alliance.turn_index = 0
@@ -464,12 +468,13 @@ class GameService:
         rng = Random(game.alliance.seed if game.alliance else 0)
         rng.shuffle(order)
         turns: list[dict[str, object]] = []
-        for round_index, step in enumerate(component_steps):
+        for round_index in range(len(component_steps)):
             snake = order if round_index % 2 == 0 else list(reversed(order))
             turns.extend(
                 {
                     "pair_id": pair.id,
-                    "step": step,
+                    "step": "components",
+                    "components": component_steps,
                 }
                 for pair in snake
             )
@@ -486,7 +491,10 @@ class GameService:
             turn = alliance.turns[alliance.turn_index]
             pair_id = int(turn["pair_id"])
             values = alliance.draft_values.setdefault(str(pair_id), {})
-            if str(turn["step"]) in values:
+            base_steps, _ = self._alliance_pair_steps(alliance, pair_id)
+            if turn.get("step") == "components" and all(
+                step in values for step in base_steps
+            ):
                 alliance.turn_index += 1
                 continue
             break
@@ -511,8 +519,7 @@ class GameService:
             raise ValueError("Join the setup before controlling it")
         values = alliance.draft_values.setdefault(str(pair.id), {})
         base_steps, mapping_steps = self._alliance_pair_steps(alliance, pair.id)
-        current_step = str(turn["step"])
-        if step != current_step or step in values:
+        if step not in base_steps + mapping_steps or step in values:
             raise ValueError("That choice is not currently active")
         if step in mapping_steps and any(item not in values for item in base_steps):
             raise ValueError("Choose the team components before assigning them")
