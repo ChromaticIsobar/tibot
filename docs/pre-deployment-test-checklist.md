@@ -178,7 +178,8 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
 - [x] **7.3.1** Run a 3-player whole-board setup from roster through **Start**. Confirm that no
       empty numbered board is posted first, the anonymous board and faction pool are visible,
       recap links do not preview, and the randomized Speaker is shown with a spoiler-hidden seed.
-- [ ] **7.3.2** Repeat the whole-board draft with 4, 5, and 6 players.
+- [x] **7.3.2a** Repeat the whole-board draft with 4 players.
+- [ ] **7.3.2b** Repeat the whole-board draft with 5 and 6 players.
 - [x] **7.3.3a** Run a 5-player **Board only (Twilight's Fall)** setup and confirm that it
       publishes the board without faction or seating controls. Repeating a fixed seed reproduces
       the same board.
