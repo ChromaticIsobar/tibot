@@ -240,8 +240,9 @@ exhaustive release rehearsal is desired.
 
 ### 7.5 Commands, stale controls, and recovery
 
-- [ ] **7.5.1** In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
+- [x] **7.5.1** In a disposable roster, exercise `/generate 12345 factions=5 slices=4`, `/randomplayer`,
    `/choice` with blank lines, and `/die 6`. Check the returned values and spoiler-hidden seeds.
+   Passed in the secondary Telegram test chat.
 - [ ] **7.5.2** Exercise `/removeplayer`, `/claim`, and `/alliancename` with an unknown name, an ambiguous name,
    missing arguments, a pre-pairing team name, and a member from a different team. Confirm each
    error is clear and the setup remains unchanged.
