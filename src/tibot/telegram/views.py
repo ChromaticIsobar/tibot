@@ -32,15 +32,17 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
     lines.append(f"Players ({len(game.players)}/8):")
     for index, player in enumerate(game.players, start=1):
         marker = " (placeholder)" if player.is_placeholder else ""
-        picks = ", ".join(
-            value
-            for value in (
-                faction_link(player.faction) if player.faction else None,
-                f"Slice {player.slice_id}" if player.slice_id else None,
-                f"Seat {player.seat}" if player.seat else None,
+        picks = ""
+        if game.alliance is None or not game.alliance.pairs:
+            picks = ", ".join(
+                value
+                for value in (
+                    faction_link(player.faction) if player.faction else None,
+                    f"Slice {player.slice_id}" if player.slice_id else None,
+                    f"Seat {player.seat}" if player.seat else None,
+                )
+                if value
             )
-            if value
-        )
         lines.append(f"{index}. {player.display_name}{marker}" + (f" - {picks}" if picks else ""))
     if game.status is GameStatus.ROSTER:
         lines.extend(("", "Join with the button or use /addplayer NAME."))
@@ -51,8 +53,8 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
             label = html.escape(pair.name) if pair.name else html.escape(members)
             details = _alliance_pair_details(game, pair.id)
-            suffix = f" ({'; '.join(details)})" if details else ""
-            lines.append(f"- {label}: {members}{suffix}" if pair.name else f"- {label}{suffix}")
+            lines.append(f"- {label}: {members}" if pair.name else f"- {label}")
+            lines.extend(f"  - {detail}" for detail in details)
     if draft_player is not None:
         picker = (
             f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
@@ -143,6 +145,25 @@ def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-un
 def _alliance_pair_details(game: Game, pair_id: int) -> list[str]:
     if game.alliance is None:
         return []
+    pair = next(item for item in game.alliance.pairs if item.id == pair_id)
+    members = [
+        next(player for player in game.players if player.id == player_id)
+        for player_id in pair.player_ids
+    ]
+    if any(player.faction or player.slice_id or player.seat for player in members):
+        return [
+            ", ".join(
+                value
+                for value in (
+                    faction_link(player.faction) if player.faction else None,
+                    f"Slice {player.slice_id}" if player.slice_id else None,
+                    f"Seat {player.seat}" if player.seat else None,
+                )
+                if value
+            )
+            for player in members
+            if player.faction or player.slice_id or player.seat
+        ]
     values = game.alliance.draft_values.get(str(pair_id), {})
     details: list[str] = []
     factions = [values[key] for key in ("faction1", "faction2") if key in values]

@@ -196,6 +196,23 @@ def test_game_text_does_not_quote_named_team_recap() -> None:
     assert '- "TheBezt":' not in game_text(game)
 
 
+def test_alliance_recap_nests_completed_assignments_under_team() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.COMPLETE, 1, 1)
+    game.players = [
+        Player(1, "Alice", faction="The Xxcha Kingdom", seat=2),
+        Player(2, "Bob", faction="The Winnu", seat=5),
+    ]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2), "The Alliance")]
+    )
+    text = game_text(game)
+    assert "1. Alice" in text
+    assert "1. Alice - " not in text
+    assert "- The Alliance: Alice & Bob" in text
+    assert "  - " + faction_link("The Xxcha Kingdom") + ", Seat 2" in text
+    assert "  - " + faction_link("The Winnu") + ", Seat 5" in text
+
+
 def test_alliance_recap_hides_draft_order_until_seating_is_chosen() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
