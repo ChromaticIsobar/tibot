@@ -259,8 +259,9 @@ exhaustive release rehearsal is desired.
 - [x] **7.5.6** Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state. Passed in the secondary Telegram test chat.
-- [ ] **7.5.7** Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
-   3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do.
+- [x] **7.5.7** Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
+   3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do. Confirmed in the
+   secondary Telegram test chat.
 - [ ] **7.5.8** Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
    assignments reset while the previous result remains available through `/result`.
 
