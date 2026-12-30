@@ -275,6 +275,7 @@ class GameRepository:
         draft_order: list[int] | None = None,
         pick_index: int | None = None,
         consume: list[tuple[PickKind, str]] | None = None,
+        action: tuple[int | None, int, str, str, int | None] | None = None,
     ) -> Game:
         async with self._lock:
             current_cursor = await self.connection.execute(
@@ -318,6 +319,12 @@ class GameRepository:
                     """UPDATE players SET faction=?, slice_id=?, seat=? WHERE id=?""",
                     (player.faction, player.slice_id, player.seat, player.id),
                 )
+            if action is not None:
+                pair_id, turn_index, step, value, actor_user_id = action
+                await self.connection.execute(
+                    SQL["add_alliance_action"],
+                    (game.id, pair_id, turn_index, step, value, actor_user_id),
+                )
             await self.connection.execute(SQL["clear_alliance_pairs"], (game.id,))
             for pair_index, pair in enumerate(alliance.pairs):
                 inserted = await self.connection.execute(
@@ -333,6 +340,11 @@ class GameRepository:
         updated = await self.get_game(game.id)
         assert updated is not None
         return updated
+
+    async def undo_alliance_action(self, game_id: int) -> None:
+        async with self._lock:
+            await self.connection.execute(SQL["undo_alliance_action"], (game_id,))
+            await self.connection.commit()
 
     async def set_alliance_name(self, game: Game, pair_id: int, name: str) -> Game:
         if game.alliance is None:

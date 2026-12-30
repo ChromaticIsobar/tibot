@@ -84,6 +84,18 @@ INSERT INTO alliance_pairs(game_id, pair_index, team_name) VALUES (?, ?, ?);
 -- name: add_alliance_member
 INSERT INTO alliance_pair_members(pair_id, player_id) VALUES (?, ?);
 
+-- name: add_alliance_action
+INSERT INTO alliance_actions(game_id, pair_id, turn_index, step, value, actor_user_id)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: undo_alliance_action
+UPDATE alliance_actions SET undone=1
+WHERE id=(
+    SELECT id FROM alliance_actions
+    WHERE game_id=? AND undone=0
+    ORDER BY id DESC LIMIT 1
+);
+
 -- name: set_alliance_name
 UPDATE alliance_pairs SET team_name=? WHERE id=?;
 
