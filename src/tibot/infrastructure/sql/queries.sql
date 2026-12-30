@@ -12,6 +12,10 @@ ORDER BY id DESC LIMIT 1;
 -- name: get_latest_game_id
 SELECT id FROM games WHERE chat_id=? ORDER BY id DESC LIMIT 1;
 
+-- name: get_latest_completed_game_id
+SELECT id FROM games WHERE chat_id=? AND status='complete'
+ORDER BY id DESC LIMIT 1;
+
 -- name: list_roster_games
 SELECT id, chat_id FROM games WHERE status='roster' ORDER BY id DESC;
 

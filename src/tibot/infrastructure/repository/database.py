@@ -96,6 +96,13 @@ class GameRepository(RepositoryWorkflowMixin):
         row = await cursor.fetchone()
         return await self.get_game(int(row["id"])) if row else None
 
+    async def get_latest_completed(self, chat_id: int) -> Game | None:
+        cursor = await self.connection.execute(
+            SQL["get_latest_completed_game_id"], (chat_id,)
+        )
+        row = await cursor.fetchone()
+        return await self.get_game(int(row["id"])) if row else None
+
     async def list_roster_games(self) -> list[tuple[int, int]]:
         cursor = await self.connection.execute(SQL["list_roster_games"])
         return [
