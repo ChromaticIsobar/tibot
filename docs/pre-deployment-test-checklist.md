@@ -130,6 +130,28 @@ Notes:
 
 Notes:
 
+## 7. Remaining live release checks
+
+These are intentionally manual: the mocked Telegram tests cannot verify the real Bot API,
+client rendering, or the deployed service.
+
+- [ ] Run one classic slices setup in the secondary Telegram chat from `/setup` to **Start**;
+      verify the empty numbered board, slice images, choice log, spoiler walls, faction links,
+      and final board in a real Telegram client.
+- [ ] Run one classic whole-board setup and one board-only setup; verify no empty board is posted
+      for whole-board mode, no draft link previews appear, and the displayed seed reproduces the
+      published board.
+- [ ] Run one Alliance draft with each seating mode (free, opposite, adjacent), including team
+      naming and **Undo last choice**; verify the recap, snake turns, mapping buttons, and final
+      Speaker in the real chat.
+- [ ] Exercise `/generate`, `/undo`, `/alliancename`, `/removeplayer`, `/claim`, `/randomplayer`,
+      `/choice`, and `/die` through Telegram, including malformed arguments and stale controls.
+- [ ] Verify a real 8-player Alliance attempt is rejected with the unsupported-geometry message.
+- [ ] On the deployment VM, rebuild/restart the service, confirm the `/data` database survives the
+      restart, inspect health and logs, and verify no token or private message body is logged.
+
+Notes:
+
 ## Open decisions
 
 - 8-player Alliance mode intentionally remains an early rejection until 8-player geometry exists.
