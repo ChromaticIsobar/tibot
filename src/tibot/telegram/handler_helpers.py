@@ -498,14 +498,16 @@ def _choice_lines(text: str | None) -> list[str]:
     return [choice.strip() for choice in (first_choice, *remaining) if choice.strip()]
 
 
-def _undo_arguments(arguments: str | None) -> tuple[str, PickKind]:
-    if not arguments or len(arguments.rsplit(maxsplit=1)) != 2:
-        raise ValueError("Usage: /undo PLAYER NAME <faction|slice|seat>")
-    player_name, raw_kind = arguments.rsplit(maxsplit=1)
-    try:
-        return player_name.strip(), PickKind(raw_kind.casefold())
-    except ValueError as exc:
-        raise ValueError("Choice must be faction, slice, or seat") from exc
+def _undo_arguments(arguments: str | None) -> tuple[str, PickKind | None]:
+    if not arguments or not arguments.strip():
+        raise ValueError("Usage: /undo [PLAYER NAME] [faction|slice|seat]")
+    parts = arguments.rsplit(maxsplit=1)
+    if len(parts) == 2:
+        try:
+            return parts[0].strip(), PickKind(parts[1].casefold())
+        except ValueError:
+            pass
+    return arguments.strip(), None
 
 
 async def _replace_with_mode_picker(message: Message) -> None:

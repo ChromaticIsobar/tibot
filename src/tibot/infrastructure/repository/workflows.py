@@ -354,6 +354,18 @@ class RepositoryWorkflowMixin:
             raise ValueError("This draft has no choice to undo")
         return str(row["display_name"]), PickKind(row["kind"])
 
+    async def last_player_pick(
+        self, game: Game, player_name: str
+    ) -> tuple[str, PickKind]:
+        cursor = await self.connection.execute(
+            SQL["get_last_player_draft_pick"],
+            (game.id, player_name.strip(), game.revision),
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            raise ValueError("That player has no active-draft choice")
+        return str(row["display_name"]), PickKind(row["kind"])
+
     async def reset_completed_draft(self, game: Game) -> Game:
         async with self._lock:
             cursor = await self.connection.execute(

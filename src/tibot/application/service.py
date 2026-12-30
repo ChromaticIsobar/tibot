@@ -260,6 +260,26 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         allow_unjoined: bool = False,
     ) -> tuple[Game, int]:
         self._require_controller(game, acting_user_id, allow_unjoined)
+        player_name = self._resolve_player_name(game, player_name)
+        rewound = await self.repository.undo_pick(game, player_name, kind)
+        return await self._required_game(game.id), rewound
+
+    async def undo_player_choice(
+        self,
+        game: Game,
+        player_name: str,
+        acting_user_id: int,
+        *,
+        allow_unjoined: bool = False,
+    ) -> tuple[Game, int, PickKind]:
+        self._require_controller(game, acting_user_id, allow_unjoined)
+        player_name = self._resolve_player_name(game, player_name)
+        resolved_name, kind = await self.repository.last_player_pick(game, player_name)
+        rewound = await self.repository.undo_pick(game, resolved_name, kind)
+        return await self._required_game(game.id), rewound, kind
+
+    @staticmethod
+    def _resolve_player_name(game: Game, player_name: str) -> str:
         normalized_handle = player_name.strip().removeprefix("@").casefold()
         matched_player = next(
             (
@@ -271,10 +291,7 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             ),
             None,
         )
-        if matched_player is not None:
-            player_name = matched_player.display_name
-        rewound = await self.repository.undo_pick(game, player_name, kind)
-        return await self._required_game(game.id), rewound
+        return matched_player.display_name if matched_player is not None else player_name
 
     async def render_result(self, game: Game) -> bytes | None:
         if game.setup is None:

@@ -569,11 +569,12 @@ async def test_undo_choice_resolves_player_handle(tmp_path: Path) -> None:
         current.telegram_username,
     )
 
-    game, rewound = await service.undo_choice(
-        game, f"@{current.telegram_username}", PickKind.FACTION, 101
+    game, rewound, kind = await service.undo_player_choice(
+        game, f"@{current.telegram_username}", 101
     )
 
     assert rewound == 1
+    assert kind is PickKind.FACTION
     assert next(
         player for player in game.players if player.id == current.id
     ).faction is None

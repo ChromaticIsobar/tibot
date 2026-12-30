@@ -54,7 +54,8 @@ HELP_TEXT = (
     "/alliancename TEAM | USER TEAM | USER_A USER_B TEAM - name an assigned team\n"
     "/removeplayer NAME - remove a roster player\n"
     "/undo - undo the latest draft choice\n"
-    "/undo PLAYER CHOICE - rewind a specific faction, slice, or seat pick\n"
+    "/undo PLAYER NAME - rewind that player's latest choice\n"
+    "/undo PLAYER NAME CHOICE - rewind a specific faction, slice, or seat pick\n"
     "/generate [SEED] [factions=N] [slices=N] - generate with overrides\n"
     "/board [SEED] - generate only a whole board\n"
     "/claim NAME - claim a placeholder\n"
@@ -245,9 +246,14 @@ def create_router(service: GameService) -> Router:
         try:
             if command.args and command.args.strip():
                 player_name, kind = _undo_arguments(command.args)
-                game, rewound = await service.undo_choice(
-                    game, player_name, kind, user.id, allow_unjoined=is_admin
-                )
+                if kind is None:
+                    game, rewound, kind = await service.undo_player_choice(
+                        game, player_name, user.id, allow_unjoined=is_admin
+                    )
+                else:
+                    game, rewound = await service.undo_choice(
+                        game, player_name, kind, user.id, allow_unjoined=is_admin
+                    )
             else:
                 game, player_name, kind = await service.undo_last_choice(
                     game, user.id, allow_unjoined=is_admin

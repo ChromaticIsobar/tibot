@@ -146,6 +146,14 @@ JOIN games AS g ON g.id=dp.game_id
 WHERE dp.game_id=? AND g.status='drafting' AND g.revision=?
 ORDER BY dp.id DESC LIMIT 1;
 
+-- name: get_last_player_draft_pick
+SELECT p.display_name, dp.kind FROM draft_picks AS dp
+JOIN players AS p ON p.id=dp.player_id
+JOIN games AS g ON g.id=dp.game_id
+WHERE dp.game_id=? AND p.display_name=? COLLATE NOCASE
+AND g.status='drafting' AND g.revision=?
+ORDER BY dp.id DESC LIMIT 1;
+
 -- name: get_rewound_picks
 SELECT id, player_id, kind, option_key FROM draft_picks
 WHERE game_id=? AND id>=? ORDER BY id;
