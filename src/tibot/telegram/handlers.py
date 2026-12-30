@@ -10,6 +10,7 @@ from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
+from tibot import __version__
 from tibot.application.service import GameService
 from tibot.domain.models import Game, GameMode, GameStatus, PickKind
 from tibot.infrastructure.database import ConflictError
@@ -64,9 +65,14 @@ def create_router(service: GameService) -> Router:
             "/randomplayer - choose a random roster player\n"
             "/choice - choose from non-empty lines\n"
             "/die N - roll a number from 1 through N\n"
+            "/version - show the current bot version\n"
             "/result - show the active setup",
             parse_mode="HTML",
         )
+
+    @router.message(Command("version"))
+    async def version_command(message: Message) -> None:
+        await message.answer(f"TIBot version: {__version__}")
 
     @router.message(Command("setup"))
     async def setup_command(message: Message, command: CommandObject) -> None:

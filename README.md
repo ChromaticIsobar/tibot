@@ -3,6 +3,8 @@
 Telegram-native preparation tools for 3-6 player Twilight Imperium games.
 
 Development uses Python 3.12 and [uv](https://docs.astral.sh/uv/).
+The package version is declared in `pyproject.toml`; use `/version` to inspect the running bot
+version in Telegram.
 
 ## Initial setup
 
@@ -192,6 +194,12 @@ geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator
 
 `/randomplayer` chooses a random player from the active roster, while `/result` republishes the latest
 setup and board.
+
+Use `/version` to confirm which bot build is running:
+
+```text
+/version
+```
 
 For arbitrary choices, send `/choice` followed by one option per line; empty lines are ignored:
 

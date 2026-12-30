@@ -48,6 +48,7 @@ async def run() -> None:
             BotCommand(command="choice", description="Choose from newline-separated options"),
             BotCommand(command="die", description="Roll a number from 1 through N"),
             BotCommand(command="result", description="Show the active setup"),
+            BotCommand(command="version", description="Show the bot version"),
             BotCommand(command="help", description="Show help"),
         ]
     )
