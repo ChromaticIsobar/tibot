@@ -7,6 +7,7 @@ import pytest
 
 from tibot.application import GameService
 from tibot.domain import ContentCatalog, SetupGenerator
+from tibot.domain.layouts import layout_for, slice_layout_for
 from tibot.domain.models import (
     AllianceSeating,
     BoardRole,
@@ -87,6 +88,20 @@ async def test_classic_workflow_matrix_completes_and_applies_speaker_rule(
     assert sum(
         tile.role is BoardRole.HOME_SYSTEM for tile in completed.setup.board.tiles
     ) == count
+    expected_layout = slice_layout_for(count) if mode is GameMode.MILTY else layout_for(count)
+    home_tiles = {
+        tile.position
+        for tile in completed.setup.board.tiles
+        if tile.role is BoardRole.HOME_SYSTEM
+    }
+    assert home_tiles == set(expected_layout.homes)
+    if mode is GameMode.MILTY and count == 5:
+        hyperlanes = {
+            tile.tile_id
+            for tile in completed.setup.board.tiles
+            if tile.role is BoardRole.HYPERLANE
+        }
+        assert hyperlanes == {"85A", "88A", "83A", "86A", "84A", "87A"}
     assert await service.render_result(completed)
     await repository.close()
 

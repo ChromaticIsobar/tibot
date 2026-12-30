@@ -120,16 +120,15 @@ def test_four_player_slice_placeholders_use_slice_home_numbers(
     generator = SetupGenerator(catalog)
     board = generator.empty_board(4, slices=True)
     renderer = BoardRenderer(catalog.tile_image_dir)
-    homes = tuple(
-        tile.position
-        for tile in board.tiles
-        if tile.role in {BoardRole.HOME_PLACEHOLDER, BoardRole.HOME_SYSTEM}
-    )
-    placeholder = next(
-        tile for tile in board.tiles if tile.role is BoardRole.HOME_PLACEHOLDER
-    )
-    _, caption = renderer._tile_image(placeholder, homes, (100, 100))
-    assert caption == "SEAT 1"
+    homes = slice_layout_for(4).homes
+    captions = []
+    for seat, position in enumerate(homes, 1):
+        placeholder = board.tile_at(position)
+        assert placeholder is not None
+        _, caption = renderer._tile_image(placeholder, homes, (100, 100))
+        captions.append(caption)
+        assert caption == f"SEAT {seat}"
+    assert captions == ["SEAT 1", "SEAT 2", "SEAT 3", "SEAT 4"]
 
 
 @pytest.mark.parametrize(
