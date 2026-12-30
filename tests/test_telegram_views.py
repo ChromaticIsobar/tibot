@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from tibot import __version__
 from tibot.domain.content import ContentCatalog
 from tibot.domain.models import (
     AlliancePair,
@@ -18,6 +19,7 @@ from tibot.domain.models import (
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
+    HELP_TEXT,
     _alliance_pick_log_text,
     _choice_lines,
     _generation_arguments,
@@ -26,6 +28,7 @@ from tibot.telegram.handlers import (
     _setup_choice_log,
     _show_empty_board,
     _undo_arguments,
+    version_text,
 )
 from tibot.telegram.views import (
     alliance_draft_keyboard,
@@ -54,6 +57,26 @@ def test_setup_callbacks_are_typed_and_fit_telegram_limit() -> None:
 def test_mode_keyboard_offers_both_workflows() -> None:
     labels = [button.text for row in mode_keyboard().inline_keyboard for button in row]
     assert labels == ["Slices", "Whole board"]
+
+
+def test_help_lists_registered_commands_and_version_uses_package_version() -> None:
+    for command in (
+        "/setup",
+        "/addplayer",
+        "/alliancename",
+        "/removeplayer",
+        "/undo",
+        "/generate",
+        "/board",
+        "/claim",
+        "/randomplayer",
+        "/choice",
+        "/die",
+        "/version",
+        "/result",
+    ):
+        assert command in HELP_TEXT
+    assert version_text() == f"TIBot version: {__version__}"
 
 
 def test_score_and_warnings_are_hidden_as_spoilers() -> None:
