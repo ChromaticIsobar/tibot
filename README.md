@@ -20,6 +20,10 @@ If the repository was cloned without its submodule, initialize it separately:
 git submodule update --init --recursive
 ```
 
+CI also checks out this submodule. If `ChromaticIsobar/ti4` is private, add a repository secret
+named `TI4_REPO_TOKEN` containing a fine-grained GitHub token with read-only **Contents** access to
+that repository. The workflow falls back to the normal Actions token for public submodules.
+
 Set `BOT_TOKEN` before starting the bot. Runtime data defaults to `data/tibot.db`; override it with
 `DATABASE_PATH`. Set `LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING`, or `ERROR`.
 
