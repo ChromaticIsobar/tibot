@@ -315,7 +315,7 @@ def create_router(service: GameService) -> Router:
             )
             response = f"Roll {count}d{sides}: <b>{', '.join(map(str, results))}</b>"
             if threshold is not None and threshold_count is not None:
-                response += f"\nCount >= {threshold}: <b>{threshold_count}</b>"
+                response += f"\nHits: <b>{threshold_count}</b>"
             await message.answer(
                 f"{response}\n\n{seed_line(seed)}",
                 parse_mode="HTML",
