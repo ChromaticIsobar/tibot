@@ -41,6 +41,9 @@ uv run mypy src tests
 uv lock --check
 ```
 
+The release smoke-test checklist is tracked in
+[`docs/pre-deployment-test-checklist.md`](docs/pre-deployment-test-checklist.md).
+
 ## Docker
 
 Build and start in the foreground:
