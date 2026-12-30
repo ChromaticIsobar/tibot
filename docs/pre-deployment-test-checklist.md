@@ -184,6 +184,8 @@ added. The 4-, 5-, and 6-player walkthroughs are complete.
 - [ ] **7.3.4** Complete a board-only reroll and use `/result` to confirm the latest result.
 
 Note: The 3-player whole-board walkthrough passed in the secondary Telegram test chat.
+The 5-player **Board only (Twilight's Fall)** button initially failed to publish its image; the
+callback was fixed, and the live retest remains pending under 7.3.3.
 
 ### 7.4 Alliance mode
 
