@@ -154,6 +154,8 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
 
 - [x] **7.2.1** Make a 3-player roster and start a slices setup. Confirm that the generated slice
       choices and the numbered placeholder board are posted without a redundant empty board.
+      Automated coverage also verifies that each 4-player slice can be rendered in both original
+      orientations.
 - [x] **7.2.2** Pick faction, slice, and seat in different orders. Confirm the recap, current-picker
       handle, choice log, faction wiki links, and spoiler-hidden seed/score/warnings.
 - [x] **7.2.3** Press **Undo last choice** twice, then make the choices again and press **Start**.
@@ -165,6 +167,9 @@ Notes: 2026-12-30, secondary Telegram test chat: Join, duplicate Join rejection,
 
 Notes: 2026-12-30, secondary Telegram test chat: 7.2.1–7.2.3 passed. Faction wiki links were
 clickable, but recap messages showed unwanted previews; fixed in `🐛 Disable wiki previews in recaps`.
+
+Note: The redundant empty slice board was removed and four-player even/odd slice previews were
+added. The live 4/5/6-player walkthrough remains pending under 7.2.4.
 
 ### 7.3 Classic whole board and board-only
 
