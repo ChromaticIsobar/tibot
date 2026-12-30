@@ -37,20 +37,24 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
     title = "Slices" if game.mode is GameMode.MILTY else "Whole board"
     lines = [f"<b>{title}</b>", f"Status: {game.status.value.replace('_', ' ').title()}", ""]
     lines.append(f"Players ({len(game.players)}/{MAX_PLAYERS}):")
+    free_alliance = (
+        game.alliance is not None
+        and bool(game.alliance.pairs)
+        and game.alliance.seating is AllianceSeating.FREE
+    )
     for index, player in enumerate(game.players, start=1):
         marker = " (placeholder)" if player.is_placeholder else ""
-        picks = ""
+        picks = _player_picks(player)
         if game.alliance is None or not game.alliance.pairs:
-            picks = ", ".join(
-                value
-                for value in (
-                    faction_link(player.faction) if player.faction else None,
-                    f"Slice {player.slice_id}" if player.slice_id else None,
-                    f"Seat {player.seat}" if player.seat else None,
-                )
-                if value
+            lines.append(
+                f"{index}. {player.display_name}{marker}"
+                + (f" - {', '.join(picks)}" if picks else "")
             )
-        lines.append(f"{index}. {player.display_name}{marker}" + (f" - {picks}" if picks else ""))
+        elif free_alliance:
+            lines.append(f"{index}. {player.display_name}{marker}")
+            lines.extend(f"  - {pick}" for pick in picks)
+        else:
+            lines.append(f"{index}. {player.display_name}{marker}")
     if game.status is GameStatus.ROSTER:
         lines.extend(("", "Join with the button or use /addplayer NAME."))
     if game.alliance is not None and game.alliance.pairs:
@@ -59,7 +63,7 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         for pair in game.alliance.pairs:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
             label = html.escape(pair.name) if pair.name else html.escape(members)
-            details = _alliance_pair_details(game, pair.id)
+            details = [] if free_alliance else _alliance_pair_details(game, pair.id)
             lines.append(f"- {label}: {members}" if pair.name else f"- {label}")
             lines.extend(f"  - {detail}" for detail in details)
     if draft_player is not None:
@@ -142,6 +146,18 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         if diagnostics:
             lines.extend(("", f"<tg-spoiler>{'\n'.join(diagnostics)}</tg-spoiler>"))
     return "\n".join(lines)
+
+
+def _player_picks(player: Player) -> list[str]:
+    return [
+        value
+        for value in (
+            faction_link(player.faction) if player.faction else None,
+            f"Slice {player.slice_id}" if player.slice_id else None,
+            f"Seat {player.seat}" if player.seat else None,
+        )
+        if value
+    ]
 
 
 def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-untyped-def]

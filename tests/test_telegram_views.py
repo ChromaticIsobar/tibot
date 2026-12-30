@@ -83,6 +83,32 @@ def test_roster_recap_uses_six_player_cap_and_alliance_even_rule() -> None:
     assert "Alliance mode" in labels
 
 
+def test_free_alliance_recap_places_assignments_under_each_player() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Marco Tiraboschi", faction="The Crimson Rebellion", seat=6),
+        Player(2, "pippo", slice_id=3, seat=3),
+        Player(3, "pluto", faction="The Argent Flight", seat=1),
+        Player(4, "topolino", seat=2),
+    ]
+    game.alliance = AllianceState(
+        seating=AllianceSeating.FREE,
+        pairs=[AlliancePair(1, (4, 2)), AlliancePair(2, (1, 3))],
+    )
+
+    text = game_text(game)
+
+    assert (
+        "1. Marco Tiraboschi\n"
+        '  - <a href="https://twilight-imperium.fandom.com/wiki/'
+        'The_Crimson_Rebellion">The Crimson Rebellion</a>\n'
+        "  - Seat 6"
+    ) in text
+    assert "4. topolino\n  - Seat 2" in text
+    assert "Teams:\n- topolino & pippo\n- Marco Tiraboschi & pluto" in text
+    assert "Teams:\n- topolino & pippo\n  -" not in text
+
+
 def test_whole_board_roster_offers_board_only_mode() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
     labels = [
