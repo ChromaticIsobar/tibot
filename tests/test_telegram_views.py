@@ -402,6 +402,32 @@ def test_alliance_mapping_buttons_show_concrete_assignments() -> None:
         "Seat 2: The Xxcha Kingdom / Seat 5: The Winnu",
         "Seat 2: The Winnu / Seat 5: The Xxcha Kingdom",
     ]
+
+
+def test_alliance_slice_mapping_buttons_show_concrete_assignments() -> None:
+    game = Game(1, -1, GameMode.SLICES, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "slice_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "slice1": "1",
+                "slice2": "4",
+            }
+        },
+    )
+    labels = [
+        button.text
+        for row in alliance_draft_keyboard(game, {"slice_map": ["same", "swap"]}).inline_keyboard
+        for button in row
+    ]
+    assert labels[:2] == [
+        "Seat 2: Slice 1 / Seat 5: Slice 4",
+        "Seat 2: Slice 4 / Seat 5: Slice 1",
+    ]
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'

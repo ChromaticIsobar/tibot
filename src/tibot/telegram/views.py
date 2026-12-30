@@ -262,14 +262,14 @@ def alliance_draft_keyboard(
     for step, options in options_by_step.items():
         for value in options:
             label = value
-            if step.startswith("slice"):
-                label = f"Slice {value}"
+            if step in {"faction_map", "slice_map"}:
+                label = _alliance_mapping_label(game, step, value)
             elif step == "seat_pair":
                 label = f"Seats {value.replace('-', ' and ')}"
             elif step in {"seat1", "seat2"}:
                 label = f"Seat {value}"
-            elif step in {"faction_map", "slice_map"}:
-                label = _alliance_mapping_label(game, step, value)
+            elif step.startswith("slice"):
+                label = f"Slice {value}"
             builder.button(
                 text=label,
                 callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
