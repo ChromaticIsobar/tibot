@@ -22,6 +22,7 @@ from tibot.telegram.handlers import (
     _choice_lines,
     _pick_log_text,
     _recap_link_preview,
+    _setup_choice_log,
     _show_empty_board,
     _undo_arguments,
 )
@@ -65,6 +66,16 @@ def test_seed_line_hides_the_complete_line() -> None:
     assert seed_line(8169840071781047999) == (
         "<tg-spoiler>Seed: 8169840071781047999</tg-spoiler>"
     )
+
+
+def test_setup_choice_logs_keep_a_choice_history() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    assert _setup_choice_log("generate", "_", game, "Alice", 0) == (
+        "<b>Alice</b> chose classic singles mode."
+    )
+    assert _setup_choice_log(
+        "alliance_seating", AllianceSeating.OPPOSITE.value, game, "Bob", 0
+    ) == "<b>Bob</b> chose opposite seating."
     assert seed_line(42, "Speaker seed") == (
         "<tg-spoiler>Speaker seed: 42</tg-spoiler>"
     )

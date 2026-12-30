@@ -133,6 +133,7 @@ def create_router(service: GameService) -> Router:
         if game is None:
             await message.answer("There is no active setup.")
             return
+        await _dismiss_last_control(message.chat.id)
         try:
             args = shlex.split(command.args or "")
             if len(args) < 3:
@@ -141,6 +142,9 @@ def create_router(service: GameService) -> Router:
             await _send_game(message, updated, service)
         except ValueError as exc:
             await message.answer(html.escape(str(exc)))
+            current = await service.repository.get_active(message.chat.id)
+            if current is not None:
+                await _send_game(message, current, service)
 
     @router.message(Command("generate"))
     async def generate_command(message: Message, command: CommandObject) -> None:
@@ -259,6 +263,7 @@ def create_router(service: GameService) -> Router:
             return
         picked_player_id: int | None = None
         alliance_turn: dict[str, object] | None = None
+        previous_pair_count = 0
         game: Game | None = None
         control_removed = False
         try:
@@ -279,6 +284,8 @@ def create_router(service: GameService) -> Router:
                 if loaded_game is None or loaded_game.chat_id != query.message.chat.id:
                     raise ValueError("This setup no longer exists")
                 game = loaded_game
+                if game.alliance is not None:
+                    previous_pair_count = len(game.alliance.pairs)
                 if game.revision != callback_data.revision:
                     raise ConflictError("This screen is stale; use /setup to refresh")
                 if callback_data.action == "new_setup":
@@ -368,6 +375,16 @@ def create_router(service: GameService) -> Router:
                         query.from_user.full_name,
                     )
                 publish_board = True
+            if isinstance(query.message, Message):
+                choice_log = _setup_choice_log(
+                    callback_data.action,
+                    callback_data.value,
+                    game,
+                    query.from_user.full_name,
+                    previous_pair_count,
+                )
+                if choice_log is not None:
+                    await query.message.answer(choice_log, parse_mode="HTML")
             await _edit_game(query, game, service, publish_board=publish_board)
         except (ValueError, ConflictError) as exc:
             if control_removed and isinstance(query.message, Message):
@@ -400,6 +417,41 @@ def create_router(service: GameService) -> Router:
                 )
 
     return router
+
+
+def _setup_choice_log(
+    action: str,
+    value: str,
+    game: Game,
+    actor_name: str,
+    previous_pair_count: int,
+) -> str | None:
+    actor = f"<b>{html.escape(actor_name)}</b>"
+    if action == "new":
+        mode = "slices" if value == GameMode.MILTY.value else "whole board"
+        return f"{actor} chose {mode} setup mode."
+    if action == "generate" and game.status is GameStatus.DRAFTING:
+        return f"{actor} chose classic singles mode."
+    if action == "alliance_begin":
+        return f"{actor} chose Alliance mode."
+    if action == "alliance_method":
+        method = "random pairing" if value == "random" else "manual pairing"
+        return f"{actor} chose {method}."
+    if action == "alliance_seating":
+        seating = {
+            AllianceSeating.FREE.value: "free seating",
+            AllianceSeating.OPPOSITE.value: "opposite seating",
+            AllianceSeating.ADJACENT.value: "adjacent seating",
+        }.get(value, value)
+        return f"{actor} chose {html.escape(seating)}."
+    if action == "alliance_member" and game.alliance is not None:
+        if len(game.alliance.pairs) <= previous_pair_count:
+            return None
+        pair = game.alliance.pairs[-1]
+        names = {player.id: html.escape(player.display_name) for player in game.players}
+        members = " & ".join(names[player_id] for player_id in pair.player_ids)
+        return f"{actor} paired {members}."
+    return None
 
 
 async def _apply_setup_action(
