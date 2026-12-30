@@ -253,9 +253,9 @@ exhaustive release rehearsal is desired.
 - [ ] **7.5.4** As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
    one classic draft pick, one Alliance pair action, **Undo last choice**, and **Start**. Confirm
    each succeeds; repeat as a normal non-joined member and confirm each control is rejected.
-- [ ] **7.5.5** Press an old inline button after another action and press the same current button twice, once in
+- [x] **7.5.5** Press an old inline button after another action and press the same current button twice, once in
    a classic draft and once in an Alliance draft. Confirm stale and duplicate presses are rejected
-   and only one choice is recorded.
+   and only one choice is recorded. Passed in the secondary Telegram test chat.
 - [x] **7.5.6** Start a second generation while the first is running. Confirm the older result cannot replace
    the newer setup. Restart during roster, draft, and completed states and verify `/setup` and
    `/result` recover the expected state. Passed in the secondary Telegram test chat.
