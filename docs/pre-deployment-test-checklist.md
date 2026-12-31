@@ -251,9 +251,10 @@ exhaustive release rehearsal is desired.
 - [x] **7.5.3** Make draft choices, send `/undo` repeatedly, and use `/undo PLAYER` plus
    `/undo PLAYER CHOICE` for faction, slice, and seat. Confirm handle resolution and dependent choices
    are rewound in order. Confirmed during the secondary Telegram test workflows.
-- [ ] **7.5.4** As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
+- [x] **7.5.4** As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
    one classic draft pick, one Alliance pair action, **Undo last choice**, and **Start**. Confirm
-   each succeeds; repeat as a normal non-joined member and confirm each control is rejected.
+   each succeeds; repeat as a normal non-joined member and confirm each control is rejected. Confirmed
+   in the secondary Telegram test chat.
 - [x] **7.5.5** Press an old inline button after another action and press the same current button twice, once in
    a classic draft and once in an Alliance draft. Confirm stale and duplicate presses are rejected
    and only one choice is recorded. Passed in the secondary Telegram test chat.
