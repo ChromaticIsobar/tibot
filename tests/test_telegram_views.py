@@ -654,11 +654,17 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
     await _send_game(message, game, service)
 
     assert events == ["board", "recap"]
+    assert service.render_result.await_count == 1
 
     events.clear()
     await _send_game(message, game, service, publish_board=False)
 
     assert events == ["recap"]
+
+    events.clear()
+    await _send_game(message, game, service)
+    assert events == ["recap"]
+    assert service.render_result.await_count == 2
 
     game.status = GameStatus.PAIRING
     game.alliance = AllianceState(stage="method")
@@ -666,3 +672,46 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
     await _send_game(message, game, service)
 
     assert events == ["recap"]
+
+
+@pytest.mark.asyncio
+async def test_changed_board_replaces_previous_board_message() -> None:
+    game = Game(2, -2, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice")]
+    game.setup = GeneratedSetup(
+        seed=8,
+        board=BoardLayout(BoardGeometry.HEXAGON_6, 3),
+        order=[1],
+    )
+    old_board = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        message_id=10,
+        delete=AsyncMock(),
+        edit_reply_markup=AsyncMock(),
+    )
+    new_board = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        message_id=11,
+        delete=AsyncMock(),
+        edit_reply_markup=AsyncMock(),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        answer_photo=AsyncMock(side_effect=[old_board, new_board]),
+        answer=AsyncMock(),
+    )
+    service = SimpleNamespace(
+        render_result=AsyncMock(side_effect=[b"first-board", b"second-board"]),
+        repository=SimpleNamespace(
+            get_draft=AsyncMock(
+                return_value=DraftState((1,), (PickKind.FACTION, PickKind.SEAT))
+            ),
+            available_options=AsyncMock(return_value=[]),
+        ),
+    )
+
+    await _send_game(message, game, service)
+    await _send_game(message, game, service)
+
+    assert message.answer_photo.await_count == 2
+    old_board.delete.assert_awaited_once()
