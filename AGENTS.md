@@ -24,9 +24,10 @@ commit history before introducing a new pattern.
   `✨ Add roster controls`, `✅ Test snake draft`, `📝 Update release checklist`.
 - Separate repository setup, assets, domain changes, persistence, UI increments, tests, and
   deployment changes into separate commits whenever practical.
-- Merge completed branches into `develop` with `--no-ff`. Match the repository's established
-  merge style, for example:
-  `:twisted_rightwards_arrows: Complete pre-deployment verification`.
+- Merge completed branches into `develop` with `--no-ff` and use a descriptive subject in the
+  established form `:twisted_rightwards_arrows: <action>`, for example
+  `:twisted_rightwards_arrows: Complete pre-deployment verification`. Do not use the generic
+  `Merge branch ...` subject.
 - Merge release branches into `main`, tag semantic versions, and keep `main` deployable.
 - Inspect `git status` and the diff before every commit. Never reset, checkout, or delete work
   that another contributor or agent may have made.
