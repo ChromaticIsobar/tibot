@@ -82,7 +82,7 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         pair = next(
             item for item in game.alliance.pairs if item.id == int(turn["pair_id"])
         )
-        members = " & ".join(
+        members = " &amp; ".join(
             _player_label(
                 next(player for player in game.players if player.id == player_id)
             )

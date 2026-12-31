@@ -87,10 +87,22 @@ def test_roster_recap_uses_six_player_cap_and_alliance_even_rule() -> None:
 def test_free_alliance_recap_places_assignments_under_each_player() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [
-        Player(1, "Marco Tiraboschi", faction="The Crimson Rebellion", seat=6),
-        Player(2, "pippo", slice_id=3, seat=3),
-        Player(3, "pluto", faction="The Argent Flight", seat=1),
-        Player(4, "topolino", seat=2),
+        Player(
+            1,
+            "Marco Tiraboschi",
+            telegram_user_id=101,
+            faction="The Crimson Rebellion",
+            seat=6,
+        ),
+        Player(2, "pippo", telegram_user_id=102, slice_id=3, seat=3),
+        Player(
+            3,
+            "pluto",
+            telegram_user_id=103,
+            faction="The Argent Flight",
+            seat=1,
+        ),
+        Player(4, "topolino", telegram_user_id=104, seat=2),
     ]
     game.alliance = AllianceState(
         seating=AllianceSeating.FREE,
@@ -106,7 +118,7 @@ def test_free_alliance_recap_places_assignments_under_each_player() -> None:
         "  - Seat 6"
     ) in text
     assert "4. topolino\n  - Seat 2" in text
-    assert "Teams:\n- topolino & pippo\n- Marco Tiraboschi & pluto" in text
+    assert "Teams:\n- topolino &amp; pippo\n- Marco Tiraboschi &amp; pluto" in text
     assert "Teams:\n- topolino & pippo\n  -" not in text
 
 
@@ -434,7 +446,7 @@ def test_alliance_mapping_buttons_show_concrete_assignments() -> None:
 
 
 def test_alliance_slice_mapping_buttons_show_concrete_assignments() -> None:
-    game = Game(1, -1, GameMode.SLICES, GameStatus.DRAFTING, 1, 1)
+    game = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
     game.alliance = AllianceState(
         seating=AllianceSeating.OPPOSITE,
         pairs=[AlliancePair(1, (1, 2))],
