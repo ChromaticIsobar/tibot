@@ -248,8 +248,9 @@ exhaustive release rehearsal is desired.
    missing arguments, a pre-pairing team name, and a member from a different team. Confirm each
    error is clear and the setup remains unchanged. Passed repeatedly during the secondary Telegram
    test workflows.
-- [ ] **7.5.3** Make a draft choice, send `/undo` repeatedly, and then use `/undo PLAYER CHOICE` for faction,
-   slice, and seat. Confirm dependent choices are rewound in order.
+- [x] **7.5.3** Make draft choices, send `/undo` repeatedly, and use `/undo PLAYER` plus
+   `/undo PLAYER CHOICE` for faction, slice, and seat. Confirm handle resolution and dependent choices
+   are rewound in order. Confirmed during the secondary Telegram test workflows.
 - [ ] **7.5.4** As a Telegram chat administrator who is not in the roster, repeat `/addplayer`, `/generate`,
    one classic draft pick, one Alliance pair action, **Undo last choice**, and **Start**. Confirm
    each succeeds; repeat as a normal non-joined member and confirm each control is rejected.
