@@ -3,6 +3,9 @@
 from tibot.domain.content import ContentCatalog, ContentError
 from tibot.domain.generation import SetupGenerator
 from tibot.domain.models import (
+    AlliancePair,
+    AllianceSeating,
+    AllianceState,
     BoardGeometry,
     BoardLayout,
     BoardPosition,
@@ -20,6 +23,9 @@ from tibot.domain.models import (
 )
 
 __all__ = [
+    "AlliancePair",
+    "AllianceSeating",
+    "AllianceState",
     "BoardGeometry",
     "BoardLayout",
     "BoardPosition",

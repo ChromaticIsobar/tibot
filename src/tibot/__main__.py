@@ -38,6 +38,7 @@ async def run() -> None:
         [
             BotCommand(command="setup", description="Create or resume a game setup"),
             BotCommand(command="addplayer", description="Add a handle or placeholder"),
+            BotCommand(command="alliancename", description="Name an alliance team"),
             BotCommand(command="removeplayer", description="Remove a roster player"),
             BotCommand(command="undo", description="Undo the latest or a selected draft choice"),
             BotCommand(command="generate", description="Generate with seed or pool overrides"),
@@ -47,6 +48,7 @@ async def run() -> None:
             BotCommand(command="choice", description="Choose from newline-separated options"),
             BotCommand(command="die", description="Roll a number from 1 through N"),
             BotCommand(command="result", description="Show the active setup"),
+            BotCommand(command="version", description="Show the bot version"),
             BotCommand(command="help", description="Show help"),
         ]
     )

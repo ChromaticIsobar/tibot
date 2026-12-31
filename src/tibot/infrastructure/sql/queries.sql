@@ -1,16 +1,20 @@
 -- name: archive_active_games
 UPDATE games SET status='archived', revision=revision+1
-WHERE chat_id=? AND status IN ('roster','drafting');
+WHERE chat_id=? AND status IN ('roster','pairing','drafting');
 
 -- name: create_game
 INSERT INTO games(chat_id, mode, status, created_by) VALUES (?, ?, ?, ?);
 
 -- name: get_active_game_id
-SELECT id FROM games WHERE chat_id=? AND status IN ('roster','drafting')
+SELECT id FROM games WHERE chat_id=? AND status IN ('roster','pairing','drafting')
 ORDER BY id DESC LIMIT 1;
 
 -- name: get_latest_game_id
 SELECT id FROM games WHERE chat_id=? ORDER BY id DESC LIMIT 1;
+
+-- name: get_latest_completed_game_id
+SELECT id FROM games WHERE chat_id=? AND status='complete'
+ORDER BY id DESC LIMIT 1;
 
 -- name: list_roster_games
 SELECT id, chat_id FROM games WHERE status='roster' ORDER BY id DESC;
@@ -70,6 +74,35 @@ INSERT INTO generated_options VALUES (?, 'seat', ?, '{}', 1);
 -- name: get_draft
 SELECT draft_order_json, draft_pick_index, mode FROM games WHERE id=?;
 
+-- name: save_alliance
+UPDATE games SET alliance_json=?, status=?, draft_order_json=?, draft_pick_index=?,
+revision=revision+1, updated_at=CURRENT_TIMESTAMP
+WHERE id=? AND revision=?;
+
+-- name: clear_alliance_pairs
+DELETE FROM alliance_pairs WHERE game_id=?;
+
+-- name: add_alliance_pair
+INSERT INTO alliance_pairs(game_id, pair_index, team_name) VALUES (?, ?, ?);
+
+-- name: add_alliance_member
+INSERT INTO alliance_pair_members(pair_id, player_id) VALUES (?, ?);
+
+-- name: add_alliance_action
+INSERT INTO alliance_actions(game_id, pair_id, turn_index, step, value, actor_user_id)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: undo_alliance_action
+UPDATE alliance_actions SET undone=1
+WHERE id=(
+    SELECT id FROM alliance_actions
+    WHERE game_id=? AND undone=0
+    ORDER BY id DESC LIMIT 1
+);
+
+-- name: set_alliance_name
+UPDATE alliance_pairs SET team_name=? WHERE id=?;
+
 -- name: finalize_setup
 UPDATE games SET setup_json=?, status='complete', revision=revision+1,
 updated_at=CURRENT_TIMESTAMP WHERE id=? AND revision=? AND status='drafting';
@@ -111,6 +144,14 @@ SELECT p.display_name, dp.kind FROM draft_picks AS dp
 JOIN players AS p ON p.id=dp.player_id
 JOIN games AS g ON g.id=dp.game_id
 WHERE dp.game_id=? AND g.status='drafting' AND g.revision=?
+ORDER BY dp.id DESC LIMIT 1;
+
+-- name: get_last_player_draft_pick
+SELECT p.display_name, dp.kind FROM draft_picks AS dp
+JOIN players AS p ON p.id=dp.player_id
+JOIN games AS g ON g.id=dp.game_id
+WHERE dp.game_id=? AND p.display_name=? COLLATE NOCASE
+AND g.status='drafting' AND g.revision=?
 ORDER BY dp.id DESC LIMIT 1;
 
 -- name: get_rewound_picks
@@ -158,7 +199,11 @@ DELETE FROM draft_picks WHERE game_id=?;
 
 -- name: reset_completed_game
 UPDATE games SET status='roster', revision=revision+1, draft_order_json=NULL,
-draft_pick_index=0 WHERE id=? AND revision=? AND status='complete';
+draft_pick_index=0, alliance_json=NULL
+WHERE id=? AND revision=? AND status='complete';
+
+-- name: clear_alliance_actions
+DELETE FROM alliance_actions WHERE game_id=?;
 
 -- name: healthcheck
 SELECT version FROM schema_versions ORDER BY version DESC LIMIT 1;
