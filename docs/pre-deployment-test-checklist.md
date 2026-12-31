@@ -262,9 +262,10 @@ exhaustive release rehearsal is desired.
 - [x] **7.5.7** Try to add a seventh roster player and confirm the six-player cap is enforced. Also verify that
    3- and 5-player rosters do not offer Alliance mode, while 4- and 6-player rosters do. Confirmed in the
    secondary Telegram test chat.
-- [ ] **7.5.8** Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
+- [x] **7.5.8** Complete an Alliance draft, reroll it, and verify that pairs, draft choices, Speaker, and board
    assignments reset while `/result` shows the new active draft. The previous setup remains retained in the
-   reroll history, but `/result` intentionally reports the latest setup.
+   reroll history, but `/result` intentionally reports the latest setup. Confirmed in the secondary Telegram
+   test chat.
 
 ### 7.6 Deployment smoke test
 
