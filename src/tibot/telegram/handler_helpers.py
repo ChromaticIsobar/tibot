@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import html
 import re
 
@@ -33,7 +32,7 @@ from tibot.telegram.views import (
 # authoritative game state remains in SQLite.
 _CONTROL_MESSAGES: dict[int, Message] = {}
 _SLICE_MAPPING_PREVIEWS: dict[int, list[Message]] = {}
-_BOARD_MESSAGES: dict[int, tuple[Message, bytes]] = {}
+_BOARD_MESSAGES: dict[int, Message] = {}
 
 def _setup_choice_log(
     action: str,
@@ -219,16 +218,13 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
     image = await service.render_result(game)
     if image:
         assert game.setup is not None
-        digest = hashlib.sha256(image).digest()
         previous = _BOARD_MESSAGES.get(message.chat.id)
-        if previous is not None and previous[1] == digest:
-            return
         if previous is not None:
-            await _dismiss_control(previous[0])
+            await _dismiss_control(previous)
         board_message = await message.answer_photo(
             BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.png")
         )
-        _BOARD_MESSAGES[message.chat.id] = (board_message, digest)
+        _BOARD_MESSAGES[message.chat.id] = board_message
 
 
 async def _send_slices(message: Message, game: Game, service: GameService) -> None:

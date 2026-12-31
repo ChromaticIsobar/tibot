@@ -663,7 +663,7 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
 
     events.clear()
     await _send_game(message, game, service)
-    assert events == ["recap"]
+    assert events == ["board", "recap"]
     assert service.render_result.await_count == 2
 
     game.status = GameStatus.PAIRING
