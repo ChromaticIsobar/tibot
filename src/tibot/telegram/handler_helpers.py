@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
+import re
 
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import BufferedInputFile, CallbackQuery, LinkPreviewOptions, Message
 
 from tibot.application.service import GameService
@@ -13,6 +16,7 @@ from tibot.infrastructure.database import ConflictError
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 from tibot.telegram.views import (
+    _alliance_mapping_label,
     alliance_draft_keyboard,
     alliance_pairing_keyboard,
     complete_keyboard,
@@ -28,6 +32,8 @@ from tibot.telegram.views import (
 # remove it before posting their next recap. This is intentionally UI-only;
 # authoritative game state remains in SQLite.
 _CONTROL_MESSAGES: dict[int, Message] = {}
+_SLICE_MAPPING_PREVIEWS: dict[int, list[Message]] = {}
+_BOARD_MESSAGES: dict[int, tuple[Message, bytes]] = {}
 
 def _setup_choice_log(
     action: str,
@@ -40,6 +46,10 @@ def _setup_choice_log(
     if action == "new":
         mode = "slices" if value == GameMode.MILTY.value else "whole board"
         return f"{actor} chose {mode} setup mode."
+    if action == "join":
+        return f"{actor} joined the setup."
+    if action == "leave":
+        return f"{actor} left the setup."
     if action == "generate" and game.status is GameStatus.DRAFTING:
         return f"{actor} chose classic singles mode."
     if action == "alliance_begin":
@@ -69,6 +79,8 @@ async def _apply_setup_action(
     data: SetupCallback,
     game: Game,
     service: GameService,
+    *,
+    allow_unjoined: bool = False,
 ) -> Game:
     user = query.from_user
     if data.action == "join":
@@ -88,7 +100,9 @@ async def _apply_setup_action(
             step, value = data.value.split("|", 1)
         except ValueError as exc:
             raise ValueError("Invalid alliance choice") from exc
-        return await service.alliance_pick(game, step, value, user.id)
+        return await service.alliance_pick(
+            game, step, value, user.id, allow_unjoined=allow_unjoined
+        )
     if data.action in {kind.value for kind in PickKind}:
         return await service.pick(
             game,
@@ -96,8 +110,9 @@ async def _apply_setup_action(
             data.value,
             user.id,
             user.username,
+            allow_unjoined=allow_unjoined,
         )
-    if not _joined(game, user.id):
+    if not allow_unjoined and not _joined(game, user.id):
         raise ValueError("Join the setup before controlling it")
     if data.action == "generate":
         return await service.generate(game)
@@ -106,9 +121,11 @@ async def _apply_setup_action(
     if data.action == "reroll":
         return await service.reroll(game)
     if data.action == "start":
-        return await service.confirm_start(game, user.id)
+        return await service.confirm_start(game, user.id, allow_unjoined=allow_unjoined)
     if data.action == "undo_last":
-        updated, _, _ = await service.undo_last_choice(game, user.id)
+        updated, _, _ = await service.undo_last_choice(
+            game, user.id, allow_unjoined=allow_unjoined
+        )
         return updated
     if data.action == "cancel":
         await service.repository.cancel(game)
@@ -117,8 +134,20 @@ async def _apply_setup_action(
     raise ValueError("Unknown setup action")
 
 
-async def _send_game(message: Message, game: Game, service: GameService) -> None:
-    await _send_board(message, game, service)
+async def _send_game(
+    message: Message,
+    game: Game,
+    service: GameService,
+    *,
+    publish_board: bool = True,
+) -> None:
+    pairing_incomplete = (
+        game.status is GameStatus.PAIRING
+        and game.alliance is not None
+        and game.alliance.stage in {"method", "pairing"}
+    )
+    if publish_board and not pairing_incomplete:
+        await _send_board(message, game, service)
     draft_player, markup = await _screen(game, service)
     control = await message.answer(
         game_text(game, draft_player),
@@ -140,7 +169,7 @@ async def _edit_game(
     if not isinstance(query.message, Message):
         return
     draft_player, markup = await _screen(game, service, advanced=advanced)
-    if publish_board or game.status is GameStatus.COMPLETE:
+    if publish_board:
         await _send_board(query.message, game, service)
     control = await query.message.answer(
         game_text(game, draft_player),
@@ -152,13 +181,9 @@ async def _edit_game(
 
 
 def _recap_link_preview(game: Game) -> LinkPreviewOptions | None:
-    if game.status is GameStatus.DRAFTING:
-        return LinkPreviewOptions(is_disabled=True)
-    return None
-
-
-def _show_empty_board(game: Game, action: str) -> bool:
-    return game.mode is GameMode.MILTY and action == "generate"
+    # Recaps contain faction wiki links, but are control surfaces rather than
+    # link-preview messages. Keep the links clickable without expanding them.
+    return LinkPreviewOptions(is_disabled=True)
 
 
 async def _screen(  # type: ignore[no-untyped-def]
@@ -194,31 +219,47 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
     image = await service.render_result(game)
     if image:
         assert game.setup is not None
-        await message.answer_photo(
+        digest = hashlib.sha256(image).digest()
+        previous = _BOARD_MESSAGES.get(message.chat.id)
+        if previous is not None and previous[1] == digest:
+            await _dismiss_control(previous[0])
+        board_message = await message.answer_photo(
             BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.png")
         )
-
-
-async def _send_empty_board(message: Message, game: Game, service: GameService) -> None:
-    image = await service.render_empty_board(game)
-    await message.answer_photo(
-        BufferedInputFile(image, filename=f"tibot-empty-{len(game.players)}p.png")
-    )
+        _BOARD_MESSAGES[message.chat.id] = (board_message, digest)
 
 
 async def _send_slices(message: Message, game: Game, service: GameService) -> None:
     assert game.setup is not None
     slices = {item.id: item for item in game.setup.slices}
-    for slice_id, image in await service.render_slices(game):
+    for slice_id, shape, image in await service.render_slices(game):
         item = slices[slice_id]
+        shape_label = f" ({shape})" if shape else ""
+        filename_shape = f"-{shape}" if shape else ""
         await message.answer_photo(
-            BufferedInputFile(image, filename=f"slice-{slice_id}.png"),
+            BufferedInputFile(image, filename=f"slice-{slice_id}{filename_shape}.png"),
             caption=(
-                f"<b>Slice {slice_id}</b>\n"
+                f"<b>Slice {slice_id}{shape_label}</b>\n"
                 f"{item.resources} resources / {item.influence} influence"
             ),
             parse_mode="HTML",
         )
+
+
+async def _send_alliance_slice_mapping_previews(
+    message: Message, game: Game, service: GameService
+) -> None:
+    rendered = await service.render_alliance_slice_mapping_options(game)
+    previews: list[Message] = []
+    for choice, image in rendered:
+        preview = await message.answer_photo(
+            BufferedInputFile(image, filename=f"slice-assignment-{choice}.png"),
+            caption=_alliance_mapping_label(game, "slice_map", choice),
+        )
+        if isinstance(preview, Message):
+            previews.append(preview)
+    if previews:
+        _SLICE_MAPPING_PREVIEWS[message.chat.id] = previews
 
 
 async def _send_pick_log(
@@ -254,7 +295,12 @@ async def _send_alliance_pick_log(
         actor_name,
         actor_id,
     )
-    await message.answer(text, parse_mode="HTML")
+    # Accountability logs keep faction links clickable without opening a preview.
+    await message.answer(
+        text,
+        parse_mode="HTML",
+        link_preview_options=_recap_link_preview(game),
+    )
 
 
 def _alliance_pick_log_text(
@@ -376,12 +422,9 @@ async def _run_message(  # type: ignore[no-untyped-def]
     service: GameService,
     *,
     publish_slices: bool = False,
-    empty_game: Game | None = None,
 ) -> None:
     try:
         await _dismiss_last_control(message.chat.id)
-        if empty_game is not None:
-            await _send_empty_board(message, empty_game, service)
         game = await operation
         if publish_slices:
             await _send_slices(message, game, service)
@@ -397,6 +440,20 @@ def _joined(game: Game, user_id: int) -> bool:
     return any(player.telegram_user_id == user_id for player in game.players)
 
 
+async def _chat_admin(bot: Bot | None, chat_id: int, user_id: int) -> bool:
+    if bot is None:
+        return False
+    try:
+        member = await bot.get_chat_member(chat_id, user_id)
+    except TelegramAPIError:
+        return False
+    return member.status in {"administrator", "creator"}
+
+
+async def _can_control(game: Game, bot: Bot | None, chat_id: int, user_id: int) -> bool:
+    return _joined(game, user_id) or await _chat_admin(bot, chat_id, user_id)
+
+
 def _message_user(message: Message):  # type: ignore[no-untyped-def]
     if message.from_user is None:
         raise ValueError("This command requires a Telegram user")
@@ -409,8 +466,8 @@ async def _controlled_roster(message: Message, service: GameService) -> Game | N
         await message.answer("Start or resume a roster first with /setup.")
         return None
     user = _message_user(message)
-    if not _joined(game, user.id):
-        await message.answer("Join the setup before controlling it.")
+    if not await _can_control(game, message.bot, message.chat.id, user.id):
+        await message.answer("Join the setup or use a chat-admin account to control it.")
         return None
     return game
 
@@ -429,6 +486,17 @@ def _generation_arguments(arguments: str | None) -> tuple[int | None, int | None
     return seed, factions, slices
 
 
+def _roll_arguments(arguments: str | None) -> tuple[int, int, int | None]:
+    parts = (arguments or "").split()
+    if len(parts) not in {1, 2}:
+        raise ValueError("Usage: /roll N[dM] [TH]")
+    match = re.fullmatch(r"(\d+)(?:[dD](\d+))?", parts[0])
+    if match is None:
+        raise ValueError("Usage: /roll N[dM] [TH]")
+    threshold = int(parts[1]) if len(parts) == 2 else None
+    return int(match.group(1)), int(match.group(2) or 10), threshold
+
+
 def _choice_lines(text: str | None) -> list[str]:
     if not text:
         return []
@@ -437,14 +505,16 @@ def _choice_lines(text: str | None) -> list[str]:
     return [choice.strip() for choice in (first_choice, *remaining) if choice.strip()]
 
 
-def _undo_arguments(arguments: str | None) -> tuple[str, PickKind]:
-    if not arguments or len(arguments.rsplit(maxsplit=1)) != 2:
-        raise ValueError("Usage: /undo PLAYER NAME <faction|slice|seat>")
-    player_name, raw_kind = arguments.rsplit(maxsplit=1)
-    try:
-        return player_name.strip(), PickKind(raw_kind.casefold())
-    except ValueError as exc:
-        raise ValueError("Choice must be faction, slice, or seat") from exc
+def _undo_arguments(arguments: str | None) -> tuple[str, PickKind | None]:
+    if not arguments or not arguments.strip():
+        raise ValueError("Usage: /undo [PLAYER NAME] [faction|slice|seat]")
+    parts = arguments.rsplit(maxsplit=1)
+    if len(parts) == 2:
+        try:
+            return parts[0].strip(), PickKind(parts[1].casefold())
+        except ValueError:
+            pass
+    return arguments.strip(), None
 
 
 async def _replace_with_mode_picker(message: Message) -> None:
@@ -468,6 +538,12 @@ async def _dismiss_last_control(chat_id: int) -> None:
     message = _CONTROL_MESSAGES.pop(chat_id, None)
     if message is not None:
         await _dismiss_control(message)
+
+
+async def _dismiss_slice_mapping_previews(chat_id: int) -> None:
+    previews = _SLICE_MAPPING_PREVIEWS.pop(chat_id, [])
+    for preview in previews:
+        await _dismiss_control(preview)
 
 
 async def _dismiss_control(message: Message) -> None:

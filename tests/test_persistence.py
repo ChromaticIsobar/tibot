@@ -78,6 +78,27 @@ async def test_matching_current_picker_is_claimed_by_first_choice(tmp_path: Path
 
 
 @pytest.mark.asyncio
+async def test_unjoined_admin_override_can_pick_and_undo(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "admin-control.db")
+    game = await service.begin(-102, 11, "Creator", "creator", GameMode.WHOLE_BOARD)
+    game = await service.add_placeholder(game, "Bob")
+    game = await service.add_placeholder(game, "Carol")
+    game = await service.generate(game, seed=19)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+
+    with pytest.raises(ValueError, match="Only joined players"):
+        await service.pick(game, PickKind.FACTION, option, 99)
+
+    game = await service.pick(
+        game, PickKind.FACTION, option, 99, allow_unjoined=True
+    )
+    assert any(player.faction == option for player in game.players)
+    game, _, _ = await service.undo_last_choice(game, 99, allow_unjoined=True)
+    assert all(player.faction != option for player in game.players)
+    await repository.close()
+
+
+@pytest.mark.asyncio
 async def test_joined_player_can_remove_exact_roster_name(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "remove-player.db")
     game = await service.begin(-150, 11, "Creator", "creator", GameMode.MILTY)
@@ -175,7 +196,10 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     game = await service.begin_alliance(game, seed=77)
     game = await service.choose_alliance_method(game, "random")
     assert game.alliance is not None and len(game.alliance.pairs) == 2
-    game = await service.name_alliance(game, "Alice", "Bob", "The Alliance")
+    pair = game.alliance.pairs[0]
+    names = {player.id: player.display_name for player in game.players}
+    first, second = (names[player_id] for player_id in pair.player_ids)
+    game = await service.name_alliance(game, first, second, "The Alliance")
     game = await service.choose_alliance_seating(game, AllianceSeating.OPPOSITE)
 
     first_options = await service.alliance_options(game)
@@ -234,12 +258,13 @@ async def test_alliance_component_turns_use_repeating_endpoint_snake(
 
 
 @pytest.mark.asyncio
-async def test_alliance_manual_pairing_and_pending_team_name(tmp_path: Path) -> None:
+async def test_alliance_manual_pairing_and_team_name(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "manual-alliance.db")
     game = await service.begin(-701, 1, "Alice", "alice", GameMode.MILTY)
     for name in ("Bob", "Carol", "Dave"):
         game = await service.add_placeholder(game, name)
-    game = await service.name_alliance(game, "Alice", "Bob", "The Alliance")
+    with pytest.raises(ValueError, match="Teams must be assigned"):
+        await service.name_alliance(game, "Alice", "Bob", "The Alliance")
     game = await service.begin_alliance(game, seed=77)
     game = await service.choose_alliance_method(game, "manual")
     ids = {player.display_name: player.id for player in game.players}
@@ -247,6 +272,7 @@ async def test_alliance_manual_pairing_and_pending_team_name(tmp_path: Path) -> 
     game = await service.choose_alliance_member(game, ids["Alice"])
     game = await service.choose_alliance_member(game, ids["Bob"])
     assert game.alliance is not None
+    game = await service.name_alliance(game, "Alice", "Bob", "The Alliance")
     assert game.alliance.pairs[0].name == "The Alliance"
     await repository.close()
 
@@ -281,24 +307,45 @@ async def test_alliance_adjacent_slice_draft_constrains_and_maps_choices(
 
 
 @pytest.mark.asyncio
-async def test_alliance_team_names_are_unique_before_pairing(tmp_path: Path) -> None:
+async def test_alliance_team_names_are_unique_after_pairing(tmp_path: Path) -> None:
     repository, service = await _service(tmp_path / "alliance-names.db")
     game = await service.begin(-704, 1, "Alice", "alice", GameMode.WHOLE_BOARD)
     for name in ("Bob", "Carol", "Dave"):
         game = await service.add_placeholder(game, name)
-    game = await service.name_alliance(game, "Alice", "Bob", "The Alliance")
+    game = await service.begin_alliance(game, seed=77)
+    game = await service.choose_alliance_method(game, "random")
+    assert game.alliance is not None
+    names = {player.id: player.display_name for player in game.players}
+    first_pair, second_pair = game.alliance.pairs
+    first = [names[player_id] for player_id in first_pair.player_ids]
+    second = [names[player_id] for player_id in second_pair.player_ids]
+    game = await service.name_alliance(game, first[0], first[1], "The Alliance")
     with pytest.raises(ValueError, match="already in use"):
-        await service.name_alliance(game, "Carol", "Dave", "The Alliance")
+        await service.name_alliance(game, second[0], second[1], "The Alliance")
     await repository.close()
 
 
 @pytest.mark.asyncio
-async def test_eight_player_alliance_reports_unsupported_generation(tmp_path: Path) -> None:
-    repository, service = await _service(tmp_path / "eight.db")
+async def test_roster_cap_is_six_players(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "player-cap.db")
     game = await service.begin(-702, 1, "One", "one", GameMode.WHOLE_BOARD)
-    for index in range(2, 9):
+    for index in range(2, 7):
         game = await service.add_placeholder(game, f"Player {index}")
-    with pytest.raises(ValueError, match="8-player generation"):
+    with pytest.raises(ValueError, match="at most 6 players"):
+        await service.add_placeholder(game, "Player 7")
+    await repository.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("count", (2, 3, 5))
+async def test_alliance_requires_even_roster_larger_than_two(
+    tmp_path: Path, count: int
+) -> None:
+    repository, service = await _service(tmp_path / f"alliance-ineligible-{count}.db")
+    game = await service.begin(-703 - count, 1, "One", "one", GameMode.WHOLE_BOARD)
+    for index in range(2, count + 1):
+        game = await service.add_placeholder(game, f"Player {index}")
+    with pytest.raises(ValueError, match="even roster of at least 4"):
         await service.begin_alliance(game)
     await repository.close()
 
@@ -494,6 +541,93 @@ async def test_whole_board_can_complete_without_a_draft(tmp_path: Path) -> None:
     assert rerolled.status is GameStatus.COMPLETE
     assert rerolled.setup is not None and rerolled.setup.board_only
     assert rerolled.previous_setup is not None and rerolled.previous_setup.seed == 300
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_undo_choice_resolves_player_handle(tmp_path: Path) -> None:
+    repository, service = await _service(tmp_path / "undo-handle.db")
+    game = await repository.create_game(-251, 101, GameMode.WHOLE_BOARD)
+    for user_id, username in enumerate(("MarcoTiraboschi", "PlayerTwo", "PlayerThree"), 101):
+        await repository.add_player(
+            game.id,
+            username,
+            user_id,
+            username,
+        )
+    game = await repository.get_game(game.id)
+    assert game is not None
+    game = await service.generate(game, seed=76)
+    draft = await repository.get_draft(game.id)
+    current = next(player for player in game.players if player.id == draft.current_player_id)
+    option = (await repository.available_options(game.id, PickKind.FACTION))[0]
+    game = await service.pick(
+        game,
+        PickKind.FACTION,
+        option,
+        current.telegram_user_id or 101,
+        current.telegram_username,
+    )
+
+    game, rewound, kind = await service.undo_player_choice(
+        game, f"@{current.telegram_username}", 101
+    )
+
+    assert rewound == 1
+    assert kind is PickKind.FACTION
+    assert next(
+        player for player in game.players if player.id == current.id
+    ).faction is None
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_alliance_name_can_target_a_member_of_an_assigned_team(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "alliance-name-shortcuts.db")
+    game = await service.begin(-152, 11, "Alice", "alice", GameMode.WHOLE_BOARD)
+    for name in ("Bob", "Carol", "Dave"):
+        game = await service.add_placeholder(game, name)
+    game = await service.begin_alliance(game, seed=7)
+    game = await service.choose_alliance_method(game, "random")
+
+    game = await service.name_alliance_for_member(game, "@alice", "The Alliance")
+    assert game.alliance is not None
+    team = next(pair for pair in game.alliance.pairs if 1 in pair.player_ids)
+    assert team.name == "The Alliance"
+
+    game = await service.name_alliance_for_member(game, "Alice", "Renamed Team")
+    assert game.alliance is not None
+    team = next(pair for pair in game.alliance.pairs if 1 in pair.player_ids)
+    assert team.name == "Renamed Team"
+    other_id = next(
+        player_id
+        for pair in game.alliance.pairs
+        if pair.id != team.id
+        for player_id in pair.player_ids
+    )
+    other = next(player for player in game.players if player.id == other_id)
+    with pytest.raises(ValueError, match="different teams"):
+        await service.name_alliance(game, "Alice", other.display_name, "Wrong Team")
+    await repository.close()
+
+
+@pytest.mark.asyncio
+async def test_latest_completed_setup_is_available_after_current_setup_ends(
+    tmp_path: Path,
+) -> None:
+    repository, service = await _service(tmp_path / "latest-complete.db")
+    game = await service.begin(-550, 1, "One", "one", GameMode.WHOLE_BOARD)
+    for name in ("Two", "Three"):
+        game = await service.add_placeholder(game, name)
+    completed = await service.generate_board_only(game, seed=301)
+
+    newer = await repository.create_game(-550, 2, GameMode.MILTY)
+    await repository.cancel(newer)
+
+    latest = await repository.get_latest_completed(-550)
+    assert latest is not None and latest.id == completed.id
     await repository.close()
 
 

@@ -131,6 +131,15 @@ def test_four_player_slice_placeholders_use_slice_home_numbers(
     assert captions == ["SEAT 1", "SEAT 2", "SEAT 3", "SEAT 4"]
 
 
+def test_four_player_slice_preview_has_even_and_odd_shapes() -> None:
+    even = slice_preview_positions(4, "even")
+    odd = slice_preview_positions(4, "odd")
+    assert len(even) == len(odd) == 9
+    assert even != odd
+    assert even[-1] == BoardPosition(2, 8)
+    assert odd[-1] == BoardPosition(3, 17)
+
+
 @pytest.mark.parametrize(
     ("player_count", "blue", "red", "anomalies"),
     ((3, 14, 10, 6), (4, 20, 12, 9), (5, 15, 10, 5), (6, 18, 12, 6)),
@@ -198,6 +207,20 @@ def test_random_die_is_inclusive_seeded_and_validated(catalog: ContentCatalog) -
         generator.random_die(0)
 
 
+def test_random_roll_is_seeded_and_reports_threshold_count(catalog: ContentCatalog) -> None:
+    generator = SetupGenerator(catalog)
+    first = generator.random_roll(5, 6, 4, seed=123)
+    assert first == generator.random_roll(5, 6, 4, seed=123)
+    assert len(first[0]) == 5
+    assert all(1 <= result <= 6 for result in first[0])
+    assert first[2] == sum(result >= 4 for result in first[0])
+    assert generator.random_roll(2, 1, seed=5)[2] is None
+    with pytest.raises(ValueError):
+        generator.random_roll(0, 6)
+    with pytest.raises(ValueError):
+        generator.random_roll(2, 0)
+
+
 def test_custom_slice_and_faction_pool_sizes(catalog: ContentCatalog) -> None:
     setup = SetupGenerator(catalog).milty(
         [1, 2, 3], seed=7, faction_count=7, slice_count=5
@@ -212,15 +235,39 @@ def test_slice_board_preview_appears_as_soon_as_a_player_gets_a_seat(
     generator = SetupGenerator(catalog)
     setup = generator.milty([1, 2, 3], seed=8)
     players = [Player(1, "One"), Player(2, "Two"), Player(3, "Three")]
-    assert generator.preview_board(setup, players) is None
+    preview = generator.preview_board(setup, players)
+    assert preview is not None
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 24
     players[0].seat = 2
     preview = generator.preview_board(setup, players)
     assert preview is not None
     assert sum(tile.role is BoardRole.SYSTEM for tile in preview.tiles) == 1
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 24
     players[0].slice_id = setup.slices[0].id
     preview = generator.preview_board(setup, players)
     assert preview is not None
     assert sum(tile.role is BoardRole.SYSTEM for tile in preview.tiles) == 9
+    assert sum(tile.role is BoardRole.SLICE_PLACEHOLDER for tile in preview.tiles) == 16
+
+
+def test_slice_preview_labels_unassigned_regions_by_seat(
+    catalog: ContentCatalog,
+) -> None:
+    generator = SetupGenerator(catalog)
+    setup = generator.milty([1, 2, 3, 4], seed=8)
+    preview = generator.preview_board(
+        setup, [Player(index, f"Player {index}") for index in range(1, 5)]
+    )
+    assert preview is not None
+    placeholders = [
+        tile for tile in preview.tiles if tile.role is BoardRole.SLICE_PLACEHOLDER
+    ]
+    assert {tile.tile_id for tile in placeholders} == {
+        "1",
+        "2",
+        "3",
+        "4",
+    }
 
 
 def test_slice_board_image_refreshes_for_seat_faction_and_slice_picks(

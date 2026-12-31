@@ -28,14 +28,17 @@ from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
 from tibot.telegram.handlers import (
     HELP_TEXT,
     _alliance_pick_log_text,
+    _can_control,
     _choice_lines,
     _generation_arguments,
     _pick_log_text,
     _recap_link_preview,
+    _roll_arguments,
+    _send_alliance_pick_log,
+    _send_alliance_slice_mapping_previews,
     _send_game,
     _send_slices,
     _setup_choice_log,
-    _show_empty_board,
     _undo_arguments,
     version_text,
 )
@@ -68,6 +71,45 @@ def test_mode_keyboard_offers_both_workflows() -> None:
     assert labels == ["Slices", "Whole board"]
 
 
+def test_roster_recap_uses_six_player_cap_and_alliance_even_rule() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    game.players = [Player(index, f"Player {index}") for index in range(1, 5)]
+    text = game_text(game)
+    assert "Players (4/6):" in text
+    labels = [
+        button.text
+        for row in roster_keyboard(game).inline_keyboard
+        for button in row
+    ]
+    assert "Alliance mode" in labels
+
+
+def test_free_alliance_recap_places_assignments_under_each_player() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Marco Tiraboschi", faction="The Crimson Rebellion", seat=6),
+        Player(2, "pippo", slice_id=3, seat=3),
+        Player(3, "pluto", faction="The Argent Flight", seat=1),
+        Player(4, "topolino", seat=2),
+    ]
+    game.alliance = AllianceState(
+        seating=AllianceSeating.FREE,
+        pairs=[AlliancePair(1, (4, 2)), AlliancePair(2, (1, 3))],
+    )
+
+    text = game_text(game)
+
+    assert (
+        "1. Marco Tiraboschi\n"
+        '  - <a href="https://twilight-imperium.fandom.com/wiki/'
+        'The_Crimson_Rebellion">The Crimson Rebellion</a>\n'
+        "  - Seat 6"
+    ) in text
+    assert "4. topolino\n  - Seat 2" in text
+    assert "Teams:\n- topolino & pippo\n- Marco Tiraboschi & pluto" in text
+    assert "Teams:\n- topolino & pippo\n  -" not in text
+
+
 def test_whole_board_roster_offers_board_only_mode() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
     labels = [
@@ -91,6 +133,7 @@ def test_help_lists_registered_commands_and_version_uses_package_version() -> No
         "/randomplayer",
         "/choice",
         "/die",
+        "/roll",
         "/version",
         "/result",
     ):
@@ -114,6 +157,12 @@ def test_seed_line_hides_the_complete_line() -> None:
 
 def test_setup_choice_logs_keep_a_choice_history() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    assert _setup_choice_log("join", "", game, "Alice", 0) == (
+        "<b>Alice</b> joined the setup."
+    )
+    assert _setup_choice_log("leave", "", game, "Alice", 0) == (
+        "<b>Alice</b> left the setup."
+    )
     assert _setup_choice_log("generate", "_", game, "Alice", 0) == (
         "<b>Alice</b> chose classic singles mode."
     )
@@ -123,6 +172,21 @@ def test_setup_choice_logs_keep_a_choice_history() -> None:
     assert seed_line(42, "Speaker seed") == (
         "<tg-spoiler>Speaker seed: 42</tg-spoiler>"
     )
+
+
+@pytest.mark.asyncio
+async def test_chat_admin_can_control_without_joining() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
+    game.players = [Player(10, "Alice", telegram_user_id=10)]
+    bot = SimpleNamespace(
+        get_chat_member=AsyncMock(return_value=SimpleNamespace(status="administrator"))
+    )
+
+    assert await _can_control(game, bot, -100, 99)
+
+    bot.get_chat_member.return_value = SimpleNamespace(status="member")
+    assert not await _can_control(game, bot, -100, 99)
+    assert await _can_control(game, bot, -100, 10)
 
 
 def test_active_setup_keyboards_offer_a_new_setup() -> None:
@@ -221,6 +285,30 @@ def test_alliance_mapping_pick_log_does_not_link_same_as_a_faction() -> None:
     assert "same" not in text
 
 
+@pytest.mark.asyncio
+async def test_alliance_pick_log_disables_faction_link_previews() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice", telegram_user_id=10), Player(2, "Bob")]
+    game.alliance = AllianceState(
+        pairs=[AlliancePair(1, (1, 2))],
+        draft_values={
+            "1": {
+                "seat_pair": "1-4",
+                "faction1": "The Xxcha Kingdom",
+                "faction2": "The Winnu",
+            }
+        },
+    )
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await _send_alliance_pick_log(
+        message, game, 1, "faction_map", "same", "Alice", 10
+    )
+
+    options = message.answer.await_args.kwargs["link_preview_options"]
+    assert options.is_disabled
+
+
 def test_game_text_uses_member_names_for_unnamed_team() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
@@ -281,6 +369,24 @@ def test_constrained_alliance_recap_uses_pair_draft_order() -> None:
     assert "2. Alice &amp; Bob" in text
 
 
+def test_constrained_alliance_current_pick_uses_member_handles() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Alice Example", telegram_username="alice"),
+        Player(2, "Offline Player"),
+    ]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2), "The Alliance")],
+        turns=[{"pair_id": 1, "step": "seat_pair"}],
+    )
+
+    text = game_text(game)
+
+    assert 'Current pick: <b>"The Alliance" (@alice &amp; Offline Player)</b>' in text
+
+
 def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
@@ -325,6 +431,32 @@ def test_alliance_mapping_buttons_show_concrete_assignments() -> None:
         "Seat 2: The Xxcha Kingdom / Seat 5: The Winnu",
         "Seat 2: The Winnu / Seat 5: The Xxcha Kingdom",
     ]
+
+
+def test_alliance_slice_mapping_buttons_show_concrete_assignments() -> None:
+    game = Game(1, -1, GameMode.SLICES, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "slice_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "slice1": "1",
+                "slice2": "4",
+            }
+        },
+    )
+    labels = [
+        button.text
+        for row in alliance_draft_keyboard(game, {"slice_map": ["same", "swap"]}).inline_keyboard
+        for button in row
+    ]
+    assert labels[:2] == [
+        "Seat 2: Slice 1 / Seat 5: Slice 4",
+        "Seat 2: Slice 4 / Seat 5: Slice 1",
+    ]
 def test_faction_links_include_irregular_wiki_pages() -> None:
     assert faction_link("The Universities of Jol-Nar") == (
         '<a href="https://twilight-imperium.fandom.com/wiki/'
@@ -365,12 +497,13 @@ def test_current_picker_uses_linked_telegram_handle() -> None:
     assert "Current pick: <b>Offline Player</b>" in game_text(game, placeholder)
 
 
-def test_draft_recap_disables_faction_link_previews() -> None:
+def test_recaps_disable_faction_link_previews() -> None:
     drafting = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
     complete = Game(2, -1, GameMode.MILTY, GameStatus.COMPLETE, 1, 1)
     options = _recap_link_preview(drafting)
     assert options is not None and options.is_disabled
-    assert _recap_link_preview(complete) is None
+    options = _recap_link_preview(complete)
+    assert options is not None and options.is_disabled
 
 
 def test_slice_draft_recap_includes_faction_pool() -> None:
@@ -386,15 +519,6 @@ def test_slice_draft_recap_includes_faction_pool() -> None:
     assert "The_Xxcha_Kingdom" in text
 
 
-def test_only_slice_generation_previews_an_empty_board() -> None:
-    slices = Game(1, -1, GameMode.MILTY, GameStatus.ROSTER, 1, 1)
-    whole = Game(2, -1, GameMode.WHOLE_BOARD, GameStatus.ROSTER, 1, 1)
-    assert _show_empty_board(slices, "generate")
-    assert not _show_empty_board(whole, "generate")
-    assert not _show_empty_board(whole, "board_only")
-    assert not _show_empty_board(whole, "reroll")
-
-
 def test_choice_parser_uses_nonempty_lines() -> None:
     assert _choice_lines("/choice First\n\n Second \nThird") == [
         "First",
@@ -408,8 +532,9 @@ def test_undo_arguments_support_player_names_with_spaces() -> None:
         "Offline Player",
         PickKind.FACTION,
     )
-    with pytest.raises(ValueError, match="faction, slice, or seat"):
-        _undo_arguments("Offline Player color")
+    assert _undo_arguments("@alice faction") == ("@alice", PickKind.FACTION)
+    assert _undo_arguments("Offline Player") == ("Offline Player", None)
+    assert _undo_arguments("@alice") == ("@alice", None)
 
 
 def test_generation_arguments_parse_seed_and_pool_overrides() -> None:
@@ -417,6 +542,16 @@ def test_generation_arguments_parse_seed_and_pool_overrides() -> None:
     assert _generation_arguments("slices=5 816 factions=7") == (816, 7, 5)
     with pytest.raises(ValueError, match="Usage: /generate"):
         _generation_arguments("816 817")
+
+
+def test_roll_arguments_parse_dice_and_threshold() -> None:
+    assert _roll_arguments("3d6") == (3, 6, None)
+    assert _roll_arguments("4") == (4, 10, None)
+    assert _roll_arguments("10D20 15") == (10, 20, 15)
+    with pytest.raises(ValueError, match="Usage: /roll"):
+        _roll_arguments("3x6")
+    with pytest.raises(ValueError, match="Usage: /roll"):
+        _roll_arguments("3d6 4 extra")
 
 
 def test_advanced_roster_keyboard_exposes_manual_and_generation_controls() -> None:
@@ -442,7 +577,9 @@ async def test_slice_publication_sends_each_image_with_summary_caption() -> None
     )
     message = SimpleNamespace(answer_photo=AsyncMock())
     service = SimpleNamespace(
-        render_slices=AsyncMock(return_value=[(1, b"png-1"), (2, b"png-2")])
+        render_slices=AsyncMock(
+            return_value=[(1, None, b"png-1"), (2, None, b"png-2")]
+        )
     )
 
     await _send_slices(message, game, service)
@@ -458,6 +595,38 @@ async def test_slice_publication_sends_each_image_with_summary_caption() -> None
 
 
 @pytest.mark.asyncio
+async def test_alliance_slice_mapping_previews_use_assignment_captions() -> None:
+    game = Game(1, -1, GameMode.MILTY, GameStatus.DRAFTING, 1, 1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "slice_map"}],
+        turn_index=0,
+        draft_values={
+            "1": {
+                "seat_pair": "2-5",
+                "slice1": "1",
+                "slice2": "4",
+            }
+        },
+    )
+    message = SimpleNamespace(chat=SimpleNamespace(id=1), answer_photo=AsyncMock())
+    service = SimpleNamespace(
+        render_alliance_slice_mapping_options=AsyncMock(
+            return_value=[("same", b"same"), ("swap", b"swap")]
+        )
+    )
+
+    await _send_alliance_slice_mapping_previews(message, game, service)
+
+    captions = [call.kwargs["caption"] for call in message.answer_photo.await_args_list]
+    assert captions == [
+        "Seat 2: Slice 1 / Seat 5: Slice 4",
+        "Seat 2: Slice 4 / Seat 5: Slice 1",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [Player(1, "Alice")]
@@ -467,9 +636,19 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
         order=[1],
     )
     events: list[str] = []
+    board_message = SimpleNamespace(
+        chat=SimpleNamespace(id=1),
+        message_id=9,
+        delete=AsyncMock(),
+        edit_reply_markup=AsyncMock(),
+    )
     message = SimpleNamespace(
         chat=SimpleNamespace(id=1),
-        answer_photo=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("board")),
+        answer_photo=AsyncMock(
+            side_effect=lambda *_args, **_kwargs: (
+                events.append("board") or board_message
+            )
+        ),
         answer=AsyncMock(side_effect=lambda *_args, **_kwargs: events.append("recap")),
     )
     service = SimpleNamespace(
@@ -485,3 +664,69 @@ async def test_anonymous_board_is_sent_before_drafting_recap() -> None:
     await _send_game(message, game, service)
 
     assert events == ["board", "recap"]
+    assert service.render_result.await_count == 1
+
+    events.clear()
+    await _send_game(message, game, service, publish_board=False)
+
+    assert events == ["recap"]
+
+    events.clear()
+    await _send_game(message, game, service)
+    assert events == ["board", "recap"]
+    assert service.render_result.await_count == 2
+    board_message.delete.assert_awaited_once()
+
+    game.status = GameStatus.PAIRING
+    game.alliance = AllianceState(stage="method")
+    events.clear()
+    await _send_game(message, game, service)
+
+    assert events == ["recap"]
+
+
+@pytest.mark.asyncio
+async def test_changed_board_replaces_previous_board_message() -> None:
+    game = Game(2, -2, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice")]
+    game.setup = GeneratedSetup(
+        seed=8,
+        board=BoardLayout(BoardGeometry.HEXAGON_6, 3),
+        order=[1],
+    )
+    old_board = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        message_id=10,
+        delete=AsyncMock(),
+        edit_reply_markup=AsyncMock(),
+    )
+    new_board = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        message_id=11,
+        delete=AsyncMock(),
+        edit_reply_markup=AsyncMock(),
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=2),
+        answer_photo=AsyncMock(side_effect=[old_board, new_board, new_board]),
+        answer=AsyncMock(),
+    )
+    service = SimpleNamespace(
+        render_result=AsyncMock(
+            side_effect=[b"first-board", b"second-board", b"second-board"]
+        ),
+        repository=SimpleNamespace(
+            get_draft=AsyncMock(
+                return_value=DraftState((1,), (PickKind.FACTION, PickKind.SEAT))
+            ),
+            available_options=AsyncMock(return_value=[]),
+        ),
+    )
+
+    await _send_game(message, game, service)
+    await _send_game(message, game, service)
+    await _send_game(message, game, service)
+
+    assert message.answer_photo.await_count == 3
+    old_board.delete.assert_not_awaited()
+    new_board.delete.assert_awaited_once()

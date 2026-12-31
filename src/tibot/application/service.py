@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 
 from tibot.application.alliance.draft import AllianceDraftMixin
 from tibot.application.alliance.pairing import AlliancePairingMixin
@@ -17,6 +18,7 @@ from tibot.domain.models import (
     PickKind,
 )
 from tibot.domain.rendering import BoardRenderer
+from tibot.domain.rules import MAX_PLAYERS
 from tibot.infrastructure.database import GameRepository
 
 
@@ -75,8 +77,10 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             raise ValueError("You are not a removable player in this roster")
         return await self._required_game(game.id)
 
-    async def remove_player(self, game: Game, name: str, acting_user_id: int) -> Game:
-        self._require_controller(game, acting_user_id)
+    async def remove_player(
+        self, game: Game, name: str, acting_user_id: int, *, allow_unjoined: bool = False
+    ) -> Game:
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if not name.strip():
             raise ValueError("A player name is required")
         if not await self.repository.remove_player_by_name(game, name):
@@ -91,8 +95,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         slice_count: int | None = None,
     ) -> Game:
         self._require_controller(game, None)
-        if len(game.players) > 6:
-            raise ValueError("8-player generation is not available yet")
+        if len(game.players) > MAX_PLAYERS:
+            raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
         if any(player.id is None for player in game.players):
             raise RuntimeError("Persisted players must have IDs")
         ids = [player.id for player in game.players if player.id is not None]
@@ -115,8 +119,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
     async def generate_board_only(self, game: Game, seed: int | None = None) -> Game:
         if game.mode is not GameMode.WHOLE_BOARD:
             raise ValueError("Board-only generation requires whole-board mode")
-        if len(game.players) > 6:
-            raise ValueError("8-player generation is not available yet")
+        if len(game.players) > MAX_PLAYERS:
+            raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
         ids = [player.id for player in game.players if player.id is not None]
         setup = await asyncio.to_thread(self.generator.whole_board, ids, seed)
         setup.factions = []
@@ -141,6 +145,8 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         value: str,
         acting_user_id: int,
         acting_username: str | None = None,
+        *,
+        allow_unjoined: bool = False,
     ) -> Game:
         if game.status is not GameStatus.DRAFTING:
             raise ValueError("This game does not have an active draft")
@@ -165,12 +171,14 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
                     acting_username,
                 )
                 game = await self._required_game(game.id)
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
         updated = await self.repository.pick(game, player_id, kind, value, acting_user_id)
         return updated
 
-    async def confirm_start(self, game: Game, acting_user_id: int) -> Game:
-        self._require_controller(game, acting_user_id)
+    async def confirm_start(
+        self, game: Game, acting_user_id: int, *, allow_unjoined: bool = False
+    ) -> Game:
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if game.alliance is not None and game.alliance.seating in {
             AllianceSeating.OPPOSITE,
             AllianceSeating.ADJACENT,
@@ -197,9 +205,9 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         return await self.repository.finalize_setup(game)
 
     async def undo_last_choice(
-        self, game: Game, acting_user_id: int
+        self, game: Game, acting_user_id: int, *, allow_unjoined: bool = False
     ) -> tuple[Game, str, PickKind]:
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
         if game.alliance is not None and game.alliance.seating in {
             AllianceSeating.OPPOSITE,
             AllianceSeating.ADJACENT,
@@ -248,10 +256,42 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         player_name: str,
         kind: PickKind,
         acting_user_id: int,
+        *,
+        allow_unjoined: bool = False,
     ) -> tuple[Game, int]:
-        self._require_controller(game, acting_user_id)
+        self._require_controller(game, acting_user_id, allow_unjoined)
+        player_name = self._resolve_player_name(game, player_name)
         rewound = await self.repository.undo_pick(game, player_name, kind)
         return await self._required_game(game.id), rewound
+
+    async def undo_player_choice(
+        self,
+        game: Game,
+        player_name: str,
+        acting_user_id: int,
+        *,
+        allow_unjoined: bool = False,
+    ) -> tuple[Game, int, PickKind]:
+        self._require_controller(game, acting_user_id, allow_unjoined)
+        player_name = self._resolve_player_name(game, player_name)
+        resolved_name, kind = await self.repository.last_player_pick(game, player_name)
+        rewound = await self.repository.undo_pick(game, resolved_name, kind)
+        return await self._required_game(game.id), rewound, kind
+
+    @staticmethod
+    def _resolve_player_name(game: Game, player_name: str) -> str:
+        normalized_handle = player_name.strip().removeprefix("@").casefold()
+        matched_player = next(
+            (
+                player
+                for player in game.players
+                if player.telegram_username
+                and player.telegram_username.strip().removeprefix("@").casefold()
+                == normalized_handle
+            ),
+            None,
+        )
+        return matched_player.display_name if matched_player is not None else player_name
 
     async def render_result(self, game: Game) -> bytes | None:
         if game.setup is None:
@@ -273,18 +313,70 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             self.renderer.render_board, board, home_labels
         )
 
-    async def render_slices(self, game: Game) -> list[tuple[int, bytes]]:
+    async def render_slices(self, game: Game) -> list[tuple[int, str | None, bytes]]:
         if game.setup is None:
             return []
-        return [
-            (
-                item.id,
-                await asyncio.to_thread(
-                    self.renderer.render_slice, item.tiles, len(game.players)
-                ),
-            )
-            for item in game.setup.slices
-        ]
+        shapes: tuple[str | None, ...] = (
+            ("even", "odd") if len(game.players) == 4 else (None,)
+        )
+        rendered: list[tuple[int, str | None, bytes]] = []
+        for item in game.setup.slices:
+            for shape in shapes:
+                rendered.append(
+                    (
+                        item.id,
+                        shape,
+                        await asyncio.to_thread(
+                            self.renderer.render_slice,
+                            item.tiles,
+                            len(game.players),
+                            shape,
+                        ),
+                    )
+                )
+        return rendered
+
+    async def render_alliance_slice_mapping_options(
+        self, game: Game
+    ) -> list[tuple[str, bytes]]:
+        """Render both slice-to-seat assignments before the mapping is chosen."""
+        alliance = game.alliance
+        if (
+            game.setup is None
+            or alliance is None
+            or alliance.complete
+            or alliance.seating is AllianceSeating.FREE
+            or alliance.turn_index >= len(alliance.turns)
+            or alliance.turns[alliance.turn_index].get("step") != "slice_map"
+        ):
+            return []
+        turn = alliance.turns[alliance.turn_index]
+        pair = next(item for item in alliance.pairs if item.id == int(turn["pair_id"]))
+        values = alliance.draft_values.get(str(pair.id), {})
+        if "slice1" not in values or "slice2" not in values:
+            return []
+        if "seat_pair" in values:
+            seats = tuple(int(item) for item in str(values["seat_pair"]).split("-"))
+        else:
+            seats = (int(str(values["seat1"])), int(str(values["seat2"])))
+        slices = [int(str(values["slice1"])), int(str(values["slice2"]))]
+        rendered: list[tuple[str, bytes]] = []
+        for choice in ("same", "swap"):
+            preview = copy.deepcopy(game)
+            preview_players = {
+                player.id: player for player in preview.players
+            }
+            assigned_slices = slices if choice == "same" else list(reversed(slices))
+            for player_id, slice_id, seat in zip(
+                pair.player_ids, assigned_slices, seats, strict=True
+            ):
+                player = preview_players[player_id]
+                player.slice_id = slice_id
+                player.seat = seat
+            image = await self.render_result(preview)
+            if image is not None:
+                rendered.append((choice, image))
+        return rendered
 
     async def render_empty_board(self, game: Game) -> bytes:
         board = self.generator.empty_board(
@@ -293,9 +385,15 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
         return await asyncio.to_thread(self.renderer.render_board, board)
 
     @staticmethod
-    def _require_controller(game: Game, user_id: int | None) -> None:
-        if user_id is not None and not any(
-            player.telegram_user_id == user_id for player in game.players
+    def _require_controller(
+        game: Game, user_id: int | None, allow_unjoined: bool = False
+    ) -> None:
+        if (
+            user_id is not None
+            and not allow_unjoined
+            and not any(
+                player.telegram_user_id == user_id for player in game.players
+            )
         ):
             raise ValueError("Only joined players can control this setup")
 

@@ -12,6 +12,10 @@ ORDER BY id DESC LIMIT 1;
 -- name: get_latest_game_id
 SELECT id FROM games WHERE chat_id=? ORDER BY id DESC LIMIT 1;
 
+-- name: get_latest_completed_game_id
+SELECT id FROM games WHERE chat_id=? AND status='complete'
+ORDER BY id DESC LIMIT 1;
+
 -- name: list_roster_games
 SELECT id, chat_id FROM games WHERE status='roster' ORDER BY id DESC;
 
@@ -140,6 +144,14 @@ SELECT p.display_name, dp.kind FROM draft_picks AS dp
 JOIN players AS p ON p.id=dp.player_id
 JOIN games AS g ON g.id=dp.game_id
 WHERE dp.game_id=? AND g.status='drafting' AND g.revision=?
+ORDER BY dp.id DESC LIMIT 1;
+
+-- name: get_last_player_draft_pick
+SELECT p.display_name, dp.kind FROM draft_picks AS dp
+JOIN players AS p ON p.id=dp.player_id
+JOIN games AS g ON g.id=dp.game_id
+WHERE dp.game_id=? AND p.display_name=? COLLATE NOCASE
+AND g.status='drafting' AND g.revision=?
 ORDER BY dp.id DESC LIMIT 1;
 
 -- name: get_rewound_picks

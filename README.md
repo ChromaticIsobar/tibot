@@ -183,24 +183,31 @@ the VM later also starts TIBot when the service is enabled.
 ## Telegram usage
 
 In a Telegram group, `/setup` opens the persistent setup wizard. Players join through its inline
-buttons; `/addplayer NAME` creates an offline seat and `/addplayer @handle` creates a seat that the
-matching user can claim by joining. A joined player can use `/removeplayer NAME` to remove an exact
-case-insensitive name while the roster is open. `/claim NAME` explicitly claims a placeholder.
+buttons; any group member can use `/addplayer NAME` to create an offline seat and `/addplayer @handle`
+to create a seat that the matching user can claim by joining. A joined player or chat administrator
+can use `/removeplayer NAME` to remove an exact case-insensitive name while the roster is open. `/claim NAME`
+explicitly claims a placeholder. Draft controls and generation require either a joined player or a
+Telegram chat administrator.
 
-For 4, 6, or 8 participants, the roster offers **Classic singles mode** and **Alliance mode**.
+For 4 or 6 participants, the roster offers **Classic singles mode** and **Alliance mode**.
 Alliance mode pairs players randomly or manually, then supports free, opposite, or adjacent seating.
-Name a team at any point with:
+After pairs have been assigned, name a team with:
 
 ```text
-/alliancename @alice @bob The Alliance
-/alliancename "Alice Example" "Bob Example" The Alliance
+/alliancename "The Alliance"           # name the sender's assigned team
+/alliancename @alice "The Alliance"    # name the team containing Alice
 ```
 
-Eight-player rosters and pairing are supported, but generation currently reports that 8-player
-geometry is unavailable. Use 4- or 6-player rosters until the 8-player generator is added.
+Both forms require the alliance pairs to have already been assigned. The command rejects
+unknown members, members of different teams, and attempts to name a team before pairing. The
+explicit `/alliancename USER_A USER_B TEAM` form is also accepted after pairing when both users
+identify the same team.
 
-`/randomplayer` chooses a random player from the active roster, while `/result` republishes the latest
-setup and board.
+The current roster cap is six players. Alliance mode is reserved for even rosters larger than two;
+when the cap and corresponding geometry are expanded, that rule will apply to the new even counts.
+
+`/randomplayer` chooses a random player from the active roster, or from the last completed setup
+when no setup is current. `/result` republishes the latest setup and board.
 
 Use `/version` to confirm which bot build is running:
 
@@ -220,14 +227,24 @@ Postpone
 Use `/die N` to roll a uniformly distributed integer from 1 through `N`, inclusive. Like the other
 randomizers, the response includes its seed.
 
+Use `/roll N[dM] [TH]` to roll `N` independent dice. `M` is the number of sides; omit `dM` to
+use d10. When `TH` is supplied, the response also reports how many results are greater than or
+equal to that threshold:
+
+```text
+/roll 4d6 5
+/roll 3
+```
+
 Use the **Start new setup** button or `/setup new` to open a replacement mode chooser while a roster
 or draft is active. The current setup remains resumable until a replacement mode is selected; then
 it is archived atomically, and any older in-flight generation result is rejected as stale.
 
 During a draft, `/undo` rewinds the latest choice and can be repeated to walk backward through the
-persisted choice history. `/undo PLAYER NAME <faction|slice|seat>` instead rewinds the named choice.
-If newer choices exist, they are rewound as well so snake order remains valid; every restored option
-becomes available again and the recap returns to the affected turn.
+persisted choice history. `/undo PLAYER NAME` rewinds that player's latest choice, while
+`/undo PLAYER NAME <faction|slice|seat>` rewinds the named component. If newer choices exist, they
+are rewound as well so snake order remains valid; every restored option becomes available again and
+the recap returns to the affected turn.
 
 Examples for each targeted choice type:
 
@@ -235,6 +252,8 @@ Examples for each targeted choice type:
 /undo Alice faction
 /undo Bob Smith slice
 /undo Charlie seat
+/undo Alice
+/undo @alice
 ```
 
 After the final draft choice, the setup waits for confirmation instead of finalizing immediately.
@@ -246,16 +265,17 @@ players choose a faction, slice, and seat in any order; seat 1 becomes Speaker. 
 publish the anonymous board first, then use two passes for faction and seat choices before choosing
 Speaker randomly and publishing the finalized faction homes.
 
-Generated slice choices are published as images. During a draft, the bot publishes a refreshed
-board as soon as a player claims a seat, showing their name on its home placeholder. Later faction
-and slice picks refresh that placement with the newly known content. Each successful choice also
+Generated slice choices are published as images. Slice setups also publish a board preview with
+numbered placeholders in every unassigned seat region, so the player-count-specific geometry is
+visible before anyone picks a slice. During a draft, the bot publishes a refreshed board as soon
+as a player claims a seat, showing their name on its home placeholder. Later faction and slice
+picks replace the relevant placeholders with the newly known content. Each successful choice also
 remains in the chat as a lightweight accountability log. Board scores and generator warnings are
 hidden behind Telegram spoiler formatting until opened. Seed lines are likewise hidden in full in
 setup recaps and standalone randomizer results.
 
 When a current inline control is pressed, the bot removes it immediately before doing any work.
-At the start of generation it posts the empty player-count-specific board with numbered seats.
-Generated media and the permanent choice log are then posted, followed by the refreshed recap and
+Generated media and the permanent choice log are posted, followed by the refreshed recap and
 controls as the newest message. If the operation fails, its error and a restored control panel are
 posted at the bottom instead.
 

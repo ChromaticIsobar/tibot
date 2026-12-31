@@ -18,6 +18,7 @@ from tibot.domain.models import (
     PickKind,
     Player,
 )
+from tibot.domain.rules import MAX_PLAYERS
 
 from .common import SQL, ConflictError
 
@@ -54,8 +55,8 @@ class RepositoryWorkflowMixin:
             )
             count_row = await count_cursor.fetchone()
             assert count_row is not None
-            if int(count_row["count"]) >= 8:
-                raise ValueError("A game can have at most 8 players")
+            if int(count_row["count"]) >= MAX_PLAYERS:
+                raise ValueError(f"A game can have at most {MAX_PLAYERS} players")
             try:
                 inserted = await self.connection.execute(
                     SQL["add_player"],
@@ -351,6 +352,18 @@ class RepositoryWorkflowMixin:
         row = await cursor.fetchone()
         if row is None:
             raise ValueError("This draft has no choice to undo")
+        return str(row["display_name"]), PickKind(row["kind"])
+
+    async def last_player_pick(
+        self, game: Game, player_name: str
+    ) -> tuple[str, PickKind]:
+        cursor = await self.connection.execute(
+            SQL["get_last_player_draft_pick"],
+            (game.id, player_name.strip(), game.revision),
+        )
+        row = await cursor.fetchone()
+        if row is None:
+            raise ValueError("That player has no active-draft choice")
         return str(row["display_name"]), PickKind(row["kind"])
 
     async def reset_completed_draft(self, game: Game) -> Game:

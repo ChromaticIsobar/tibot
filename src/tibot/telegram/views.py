@@ -8,6 +8,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from tibot.domain.models import AllianceSeating, Game, GameMode, GameStatus, PickKind, Player
+from tibot.domain.rules import MAX_PLAYERS, alliance_player_count_is_eligible
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import faction_link
 
@@ -26,24 +27,34 @@ def mode_keyboard() -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
+def _player_label(player: Player) -> str:
+    if player.telegram_username:
+        return f"@{html.escape(player.telegram_username.lstrip('@'))}"
+    return html.escape(player.display_name).replace("@", "&#64;")
+
+
 def game_text(game: Game, draft_player: Player | None = None) -> str:
     title = "Slices" if game.mode is GameMode.MILTY else "Whole board"
     lines = [f"<b>{title}</b>", f"Status: {game.status.value.replace('_', ' ').title()}", ""]
-    lines.append(f"Players ({len(game.players)}/8):")
+    lines.append(f"Players ({len(game.players)}/{MAX_PLAYERS}):")
+    free_alliance = (
+        game.alliance is not None
+        and bool(game.alliance.pairs)
+        and game.alliance.seating is AllianceSeating.FREE
+    )
     for index, player in enumerate(game.players, start=1):
         marker = " (placeholder)" if player.is_placeholder else ""
-        picks = ""
+        picks = _player_picks(player)
         if game.alliance is None or not game.alliance.pairs:
-            picks = ", ".join(
-                value
-                for value in (
-                    faction_link(player.faction) if player.faction else None,
-                    f"Slice {player.slice_id}" if player.slice_id else None,
-                    f"Seat {player.seat}" if player.seat else None,
-                )
-                if value
+            lines.append(
+                f"{index}. {player.display_name}{marker}"
+                + (f" - {', '.join(picks)}" if picks else "")
             )
-        lines.append(f"{index}. {player.display_name}{marker}" + (f" - {picks}" if picks else ""))
+        elif free_alliance:
+            lines.append(f"{index}. {player.display_name}{marker}")
+            lines.extend(f"  - {pick}" for pick in picks)
+        else:
+            lines.append(f"{index}. {player.display_name}{marker}")
     if game.status is GameStatus.ROSTER:
         lines.extend(("", "Join with the button or use /addplayer NAME."))
     if game.alliance is not None and game.alliance.pairs:
@@ -52,15 +63,11 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         for pair in game.alliance.pairs:
             members = " & ".join(names[player_id] for player_id in pair.player_ids)
             label = html.escape(pair.name) if pair.name else html.escape(members)
-            details = _alliance_pair_details(game, pair.id)
+            details = [] if free_alliance else _alliance_pair_details(game, pair.id)
             lines.append(f"- {label}: {members}" if pair.name else f"- {label}")
             lines.extend(f"  - {detail}" for detail in details)
     if draft_player is not None:
-        picker = (
-            f"@{html.escape(draft_player.telegram_username.lstrip('@'))}"
-            if draft_player.telegram_username
-            else html.escape(draft_player.display_name).replace("@", "&#64;")
-        )
+        picker = _player_label(draft_player)
         lines.extend(("", f"Current pick: <b>{picker}</b>"))
     elif (
         game.status is GameStatus.DRAFTING
@@ -75,8 +82,12 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         pair = next(
             item for item in game.alliance.pairs if item.id == int(turn["pair_id"])
         )
-        names = {player.id: player.display_name for player in game.players}
-        members = " & ".join(names[player_id] for player_id in pair.player_ids)
+        members = " & ".join(
+            _player_label(
+                next(player for player in game.players if player.id == player_id)
+            )
+            for player_id in pair.player_ids
+        )
         team = (
             f'"{html.escape(pair.name)}" ({members})'
             if pair.name
@@ -135,6 +146,18 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         if diagnostics:
             lines.extend(("", f"<tg-spoiler>{'\n'.join(diagnostics)}</tg-spoiler>"))
     return "\n".join(lines)
+
+
+def _player_picks(player: Player) -> list[str]:
+    return [
+        value
+        for value in (
+            faction_link(player.faction) if player.faction else None,
+            f"Slice {player.slice_id}" if player.slice_id else None,
+            f"Seat {player.seat}" if player.seat else None,
+        )
+        if value
+    ]
 
 
 def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-untyped-def]
@@ -199,7 +222,7 @@ def roster_keyboard(game: Game, advanced: bool = False) -> InlineKeyboardMarkup:
             ],
             [_button(game, "Classic singles mode", "generate")],
         ]
-    if len(game.players) in (4, 6, 8):
+    if alliance_player_count_is_eligible(len(game.players)):
         rows.append([_button(game, "Alliance mode", "alliance_begin")])
     if game.mode is GameMode.WHOLE_BOARD:
         rows.append([_button(game, "Board only (Twilight's Fall)", "board_only")])
@@ -255,14 +278,14 @@ def alliance_draft_keyboard(
     for step, options in options_by_step.items():
         for value in options:
             label = value
-            if step.startswith("slice"):
-                label = f"Slice {value}"
+            if step in {"faction_map", "slice_map"}:
+                label = _alliance_mapping_label(game, step, value)
             elif step == "seat_pair":
                 label = f"Seats {value.replace('-', ' and ')}"
             elif step in {"seat1", "seat2"}:
                 label = f"Seat {value}"
-            elif step in {"faction_map", "slice_map"}:
-                label = _alliance_mapping_label(game, step, value)
+            elif step.startswith("slice"):
+                label = f"Slice {value}"
             builder.button(
                 text=label,
                 callback_data=_callback(game, "alliance_pick", f"{step}|{value}"),
