@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 
 from tibot import __version__
 from tibot.domain.content import ContentCatalog
@@ -780,3 +780,34 @@ async def test_stale_control_cleanup_does_not_abort_workflow() -> None:
 
     message.delete.assert_awaited_once()
     message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
+
+
+@pytest.mark.asyncio
+async def test_board_upload_timeout_still_publishes_workflow_ui() -> None:
+    game = Game(4, -4, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice")]
+    game.setup = GeneratedSetup(
+        seed=9,
+        board=BoardLayout(BoardGeometry.HEXAGON_6, 3),
+        order=[1],
+    )
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=4),
+        answer_photo=AsyncMock(
+            side_effect=TelegramNetworkError("sendPhoto", "Request timeout error")
+        ),
+        answer=AsyncMock(),
+    )
+    service = SimpleNamespace(
+        render_result=AsyncMock(return_value=b"board"),
+        repository=SimpleNamespace(
+            get_draft=AsyncMock(
+                return_value=DraftState((1,), (PickKind.FACTION, PickKind.SEAT))
+            ),
+            available_options=AsyncMock(return_value=[]),
+        ),
+    )
+
+    await _send_game(message, game, service)
+
+    message.answer.assert_awaited_once()
