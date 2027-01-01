@@ -91,7 +91,7 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         team = (
             f'"{html.escape(pair.name)}" ({members})'
             if pair.name
-            else html.escape(members)
+            else members
         )
         lines.extend(("", f"Current pick: <b>{team}</b>"))
     if game.setup is not None:

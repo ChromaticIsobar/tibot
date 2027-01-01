@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import html
 import re
+from contextlib import suppress
 
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, CallbackQuery, LinkPreviewOptions, Message
 
 from tibot.application.service import GameService
@@ -222,7 +223,10 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
         digest = hashlib.sha256(image).digest()
         previous = _BOARD_MESSAGES.get(message.chat.id)
         if previous is not None and previous[1] == digest:
-            await _dismiss_control(previous[0])
+            with suppress(TelegramAPIError):
+                await previous[0].delete()
+                # Photo cleanup is cosmetic; never fail a persisted draft action
+                # because Telegram rejected deletion of an older image.
         board_message = await message.answer_photo(
             BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.png")
         )
@@ -550,7 +554,10 @@ async def _dismiss_control(message: Message) -> None:
     _forget_control(message)
     try:
         await message.delete()
-    except TelegramBadRequest:
-        await message.edit_reply_markup(reply_markup=None)
+    except TelegramAPIError:
+        # A control can be deleted by Telegram or another workflow update
+        # before this cleanup runs. Neither cleanup attempt is authoritative.
+        with suppress(TelegramAPIError):
+            await message.edit_reply_markup(reply_markup=None)
 
 
