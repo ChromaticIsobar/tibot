@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 
 from tibot import __version__
 from tibot.domain.content import ContentCatalog
@@ -25,6 +26,7 @@ from tibot.domain.models import (
 )
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
+from tibot.telegram.handler_helpers import _dismiss_control
 from tibot.telegram.handlers import (
     HELP_TEXT,
     _alliance_pick_log_text,
@@ -399,6 +401,25 @@ def test_constrained_alliance_current_pick_uses_member_handles() -> None:
     assert 'Current pick: <b>"The Alliance" (@alice &amp; Offline Player)</b>' in text
 
 
+def test_constrained_alliance_current_pick_does_not_double_escape_separator() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [
+        Player(1, "Alice Example", telegram_username="alice"),
+        Player(2, "Offline Player"),
+    ]
+    game.setup = GeneratedSetup(seed=4, order=[1, 2])
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2))],
+        turns=[{"pair_id": 1, "step": "seat_pair"}],
+    )
+
+    text = game_text(game)
+
+    assert "Current pick: <b>@alice &amp; Offline Player</b>" in text
+    assert "&amp;amp;" not in text
+
+
 def test_constrained_alliance_recap_shows_previous_component_choices() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
@@ -742,3 +763,20 @@ async def test_changed_board_replaces_previous_board_message() -> None:
     assert message.answer_photo.await_count == 3
     old_board.delete.assert_not_awaited()
     new_board.delete.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_stale_control_cleanup_does_not_abort_workflow() -> None:
+    message = SimpleNamespace(
+        chat=SimpleNamespace(id=3),
+        message_id=12,
+        delete=AsyncMock(side_effect=TelegramBadRequest("delete", "message to delete not found")),
+        edit_reply_markup=AsyncMock(
+            side_effect=TelegramBadRequest("edit", "message to edit not found")
+        ),
+    )
+
+    await _dismiss_control(message)
+
+    message.delete.assert_awaited_once()
+    message.edit_reply_markup.assert_awaited_once_with(reply_markup=None)
