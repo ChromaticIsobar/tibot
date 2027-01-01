@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import logging
 import re
 from contextlib import suppress
@@ -11,6 +12,7 @@ from contextlib import suppress
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import BufferedInputFile, CallbackQuery, LinkPreviewOptions, Message
+from PIL import Image
 
 from tibot.application.service import GameService
 from tibot.domain.models import AllianceSeating, Game, GameMode, GameStatus, PickKind, Player
@@ -37,6 +39,8 @@ _CONTROL_MESSAGES: dict[int, Message] = {}
 _SLICE_MAPPING_PREVIEWS: dict[int, list[Message]] = {}
 _BOARD_MESSAGES: dict[int, tuple[Message, bytes]] = {}
 _LOGGER = logging.getLogger(__name__)
+_BOARD_MAX_EDGE = 1800
+_BOARD_JPEG_QUALITY = 88
 
 def _setup_choice_log(
     action: str,
@@ -222,6 +226,7 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
     image = await service.render_result(game)
     if image:
         assert game.setup is not None
+        image, extension = _prepare_board_upload(image)
         digest = hashlib.sha256(image).digest()
         previous = _BOARD_MESSAGES.get(message.chat.id)
         if previous is not None and previous[1] == digest:
@@ -230,9 +235,42 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
                 # Photo cleanup is cosmetic; never fail a persisted draft action
                 # because Telegram rejected deletion of an older image.
         board_message = await message.answer_photo(
-            BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.png")
+            BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.{extension}")
         )
         _BOARD_MESSAGES[message.chat.id] = (board_message, digest)
+
+
+def _prepare_board_upload(image: bytes) -> tuple[bytes, str]:
+    """Reduce board media for Telegram without changing domain render output."""
+    try:
+        with Image.open(io.BytesIO(image)) as source:
+            source.load()
+            working: Image.Image = source.copy()
+            width, height = working.size
+            if max(width, height) > _BOARD_MAX_EDGE:
+                scale = _BOARD_MAX_EDGE / max(width, height)
+                working = working.resize(
+                    (round(width * scale), round(height * scale)),
+                    Image.Resampling.LANCZOS,
+                )
+            if "A" in working.getbands():
+                rgba = working.convert("RGBA")
+                rgb = Image.new("RGB", rgba.size, (10, 13, 20))
+                rgb.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                rgb = working.convert("RGB")
+            output = io.BytesIO()
+            rgb.save(
+                output,
+                format="JPEG",
+                quality=_BOARD_JPEG_QUALITY,
+                optimize=True,
+                progressive=True,
+            )
+            return output.getvalue(), "jpg"
+    except (OSError, ValueError):
+        # Keep test doubles and unexpected renderer output publishable.
+        return image, "png"
 
 
 async def _try_send_board(message: Message, game: Game, service: GameService) -> None:

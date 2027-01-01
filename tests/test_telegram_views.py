@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import io
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from PIL import Image
 
 from tibot import __version__
 from tibot.domain.content import ContentCatalog
@@ -26,7 +28,7 @@ from tibot.domain.models import (
 )
 from tibot.telegram.callbacks import SetupCallback
 from tibot.telegram.formatting import FACTION_WIKI_LINKS, faction_link
-from tibot.telegram.handler_helpers import _dismiss_control
+from tibot.telegram.handler_helpers import _dismiss_control, _prepare_board_upload
 from tibot.telegram.handlers import (
     HELP_TEXT,
     _alliance_pick_log_text,
@@ -811,3 +813,16 @@ async def test_board_upload_timeout_still_publishes_workflow_ui() -> None:
     await _send_game(message, game, service)
 
     message.answer.assert_awaited_once()
+
+
+def test_board_upload_is_downscaled_and_encoded_as_jpeg() -> None:
+    source = Image.new("RGBA", (2000, 2200), (10, 13, 20, 255))
+    input_buffer = io.BytesIO()
+    source.save(input_buffer, format="PNG")
+
+    image, extension = _prepare_board_upload(input_buffer.getvalue())
+
+    with Image.open(io.BytesIO(image)) as prepared:
+        assert extension == "jpg"
+        assert prepared.format == "JPEG"
+        assert prepared.size == (1636, 1800)
