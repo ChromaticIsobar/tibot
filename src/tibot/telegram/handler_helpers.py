@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import logging
 import re
 from contextlib import suppress
 
@@ -35,6 +36,7 @@ from tibot.telegram.views import (
 _CONTROL_MESSAGES: dict[int, Message] = {}
 _SLICE_MAPPING_PREVIEWS: dict[int, list[Message]] = {}
 _BOARD_MESSAGES: dict[int, tuple[Message, bytes]] = {}
+_LOGGER = logging.getLogger(__name__)
 
 def _setup_choice_log(
     action: str,
@@ -148,7 +150,7 @@ async def _send_game(
         and game.alliance.stage in {"method", "pairing"}
     )
     if publish_board and not pairing_incomplete:
-        await _send_board(message, game, service)
+        await _try_send_board(message, game, service)
     draft_player, markup = await _screen(game, service)
     control = await message.answer(
         game_text(game, draft_player),
@@ -171,7 +173,7 @@ async def _edit_game(
         return
     draft_player, markup = await _screen(game, service, advanced=advanced)
     if publish_board:
-        await _send_board(query.message, game, service)
+        await _try_send_board(query.message, game, service)
     control = await query.message.answer(
         game_text(game, draft_player),
         parse_mode="HTML",
@@ -231,6 +233,18 @@ async def _send_board(message: Message, game: Game, service: GameService) -> Non
             BufferedInputFile(image, filename=f"tibot-{game.setup.seed}.png")
         )
         _BOARD_MESSAGES[message.chat.id] = (board_message, digest)
+
+
+async def _try_send_board(message: Message, game: Game, service: GameService) -> None:
+    """Publish optional board media without blocking the workflow recap."""
+    try:
+        await _send_board(message, game, service)
+    except TelegramAPIError:
+        _LOGGER.warning(
+            "Could not publish board image for chat %s; continuing with workflow UI",
+            message.chat.id,
+            exc_info=True,
+        )
 
 
 async def _send_slices(message: Message, game: Game, service: GameService) -> None:
