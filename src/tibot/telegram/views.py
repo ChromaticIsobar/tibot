@@ -135,7 +135,18 @@ def game_text(game: Game, draft_player: Player | None = None) -> str:
         if game.status is GameStatus.DRAFTING and game.setup.factions:
             lines.extend(("", "Faction pool:"))
             lines.extend(f"- {faction_link(faction.name)}" for faction in game.setup.factions)
-        if game.setup.speaker_player_id is not None:
+        constrained = (
+            game.alliance is not None
+            and game.alliance.seating
+            in {AllianceSeating.OPPOSITE, AllianceSeating.ADJACENT}
+        )
+        if constrained:
+            speaker_label = _constrained_speaker_label(game)
+            if speaker_label is not None:
+                lines.extend(("", f"Speaker: <b>{speaker_label}</b>"))
+                if game.setup.speaker_seed is not None:
+                    lines.append(seed_line(game.setup.speaker_seed, "Speaker seed"))
+        elif game.setup.speaker_player_id is not None:
             lines.extend(("", f"Speaker: <b>{names[game.setup.speaker_player_id]}</b>"))
             if game.setup.speaker_seed is not None:
                 lines.append(seed_line(game.setup.speaker_seed, "Speaker seed"))
@@ -158,6 +169,39 @@ def _player_picks(player: Player) -> list[str]:
         )
         if value
     ]
+
+
+def _constrained_speaker_label(game: Game) -> str | None:
+    if game.setup is None or game.alliance is None:
+        return None
+    speaker_seat = game.setup.speaker_seat
+    if speaker_seat is None and game.setup.speaker_player_id is not None:
+        legacy_speaker = next(
+            (player for player in game.players if player.id == game.setup.speaker_player_id),
+            None,
+        )
+        speaker_seat = legacy_speaker.seat if legacy_speaker is not None else None
+    if speaker_seat is None:
+        return None
+    speaker = next((player for player in game.players if player.seat == speaker_seat), None)
+    if speaker is None or speaker.faction is None:
+        return None
+    pair = next(
+        (pair for pair in game.alliance.pairs if speaker.id in pair.player_ids),
+        None,
+    )
+    if pair is None:
+        return None
+    if pair.name:
+        team = html.escape(pair.name)
+    else:
+        members = " &amp; ".join(
+            html.escape(player.display_name)
+            for player in game.players
+            if player.id in pair.player_ids
+        )
+        team = members
+    return f"{html.escape(speaker.faction)} of {team} (Seat {speaker_seat})"
 
 
 def pair_label(pair, names: dict[int | None, str]) -> str:  # type: ignore[no-untyped-def]
