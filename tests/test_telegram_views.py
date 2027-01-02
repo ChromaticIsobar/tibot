@@ -325,6 +325,20 @@ async def test_alliance_pick_log_disables_faction_link_previews() -> None:
     assert options.is_disabled
 
 
+@pytest.mark.asyncio
+async def test_alliance_faction_pick_log_keeps_faction_link_preview() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
+    game.players = [Player(1, "Alice", telegram_user_id=10), Player(2, "Bob")]
+    game.alliance = AllianceState(pairs=[AlliancePair(1, (1, 2))])
+    message = SimpleNamespace(answer=AsyncMock())
+
+    await _send_alliance_pick_log(
+        message, game, 1, "faction1", "The Xxcha Kingdom", "Alice", 10
+    )
+
+    assert "link_preview_options" not in message.answer.await_args.kwargs
+
+
 def test_game_text_uses_member_names_for_unnamed_team() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.PAIRING, 1, 1)
     game.players = [Player(1, "Alice"), Player(2, "Bob")]
