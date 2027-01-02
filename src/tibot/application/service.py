@@ -190,6 +190,11 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
             if not draft.complete:
                 raise ValueError("The draft still has choices remaining")
         assert game.setup is not None
+        constrained_speaker = (
+            game.alliance is not None
+            and game.alliance.seating
+            in {AllianceSeating.OPPOSITE, AllianceSeating.ADJACENT}
+        )
         await asyncio.to_thread(
             self.generator.finalize,
             game.setup,
@@ -201,6 +206,7 @@ class GameService(AlliancePairingMixin, AllianceDraftMixin):
                     and game.alliance.seating is not None
                 )
             ),
+            speaker_by_seat=constrained_speaker,
         )
         return await self.repository.finalize_setup(game)
 

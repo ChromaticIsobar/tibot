@@ -248,6 +248,7 @@ class GeneratedSetup:
     score: float | None = None
     report: list[dict[str, float | int]] = field(default_factory=list)
     speaker_player_id: int | None = None
+    speaker_seat: int | None = None
     speaker_seed: int | None = None
     board_only: bool = False
 
@@ -277,6 +278,7 @@ class GeneratedSetup:
             score=value.get("score"),
             report=list(value.get("report", [])),
             speaker_player_id=value.get("speaker_player_id"),
+            speaker_seat=value.get("speaker_seat"),
             speaker_seed=value.get("speaker_seed"),
             board_only=bool(value.get("board_only", False)),
         )

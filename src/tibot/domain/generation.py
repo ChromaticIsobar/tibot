@@ -103,6 +103,7 @@ class SetupGenerator:
         players: Sequence[Player],
         *,
         random_speaker: bool,
+        speaker_by_seat: bool = False,
     ) -> None:
         if any(player.faction is None or player.seat is None for player in players):
             raise ValueError("Every player needs a faction and seat")
@@ -127,10 +128,19 @@ class SetupGenerator:
             setup.board.replace(home, home_systems[str(player.faction)], BoardRole.HOME_SYSTEM)
         if random_speaker:
             setup.speaker_seed = secrets.randbits(63)
-            setup.speaker_player_id = Random(setup.speaker_seed).choice(
-                [int(player.id) for player in players if player.id is not None]
-            )
+            rng = Random(setup.speaker_seed)
+            if speaker_by_seat:
+                setup.speaker_player_id = None
+                setup.speaker_seat = rng.choice(
+                    [int(player.seat) for player in players if player.seat is not None]
+                )
+            else:
+                setup.speaker_seat = None
+                setup.speaker_player_id = rng.choice(
+                    [int(player.id) for player in players if player.id is not None]
+                )
         else:
+            setup.speaker_seat = None
             setup.speaker_player_id = next(
                 int(player.id)
                 for player in players

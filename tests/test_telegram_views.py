@@ -403,6 +403,58 @@ def test_constrained_alliance_current_pick_uses_member_handles() -> None:
     assert 'Current pick: <b>"The Alliance" (@alice &amp; Offline Player)</b>' in text
 
 
+def test_constrained_alliance_speaker_uses_named_team_and_seat() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.COMPLETE, 1, 1)
+    game.players = [
+        Player(1, "Alice", faction="The Xxcha Kingdom", seat=3),
+        Player(2, "Bob", faction="The Winnu", seat=4),
+    ]
+    game.setup = GeneratedSetup(seed=4, speaker_seat=3, speaker_seed=9)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2), "The Doctors")],
+    )
+
+    text = game_text(game)
+
+    assert "Speaker: <b>The Xxcha Kingdom of The Doctors (Seat 3)</b>" in text
+    assert "Speaker seed: 9" in text
+    assert "Speaker: <b><a href" not in text
+
+
+def test_constrained_alliance_speaker_uses_member_names_for_unnamed_team() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.COMPLETE, 1, 1)
+    game.players = [
+        Player(1, "Alice", faction="The Xxcha Kingdom", seat=3),
+        Player(2, "Bob", faction="The Winnu", seat=4),
+    ]
+    game.setup = GeneratedSetup(seed=4, speaker_seat=3)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.ADJACENT,
+        pairs=[AlliancePair(1, (1, 2))],
+    )
+
+    text = game_text(game)
+
+    assert "Speaker: <b>The Xxcha Kingdom of Alice &amp; Bob (Seat 3)</b>" in text
+    assert "Speaker: <b><a href" not in text
+
+
+def test_constrained_alliance_speaker_derives_seat_for_legacy_setup() -> None:
+    game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.COMPLETE, 1, 1)
+    game.players = [
+        Player(1, "Alice", faction="The Xxcha Kingdom", seat=3),
+        Player(2, "Bob", faction="The Winnu", seat=4),
+    ]
+    game.setup = GeneratedSetup(seed=4, speaker_player_id=1)
+    game.alliance = AllianceState(
+        seating=AllianceSeating.OPPOSITE,
+        pairs=[AlliancePair(1, (1, 2), "The Doctors")],
+    )
+
+    assert "Speaker: <b>The Xxcha Kingdom of The Doctors (Seat 3)</b>" in game_text(game)
+
+
 def test_constrained_alliance_current_pick_does_not_double_escape_separator() -> None:
     game = Game(1, -1, GameMode.WHOLE_BOARD, GameStatus.DRAFTING, 1, 1)
     game.players = [
