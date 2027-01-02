@@ -223,7 +223,9 @@ async def test_alliance_random_opposite_draft_maps_two_players_per_team(
     assert len({player.seat for player in game.players}) == 4
     game = await service.confirm_start(game, 1)
     assert game.status is GameStatus.COMPLETE
-    assert game.setup is not None and game.setup.speaker_player_id is not None
+    assert game.setup is not None
+    assert game.setup.speaker_player_id is None
+    assert game.setup.speaker_seat in {player.seat for player in game.players}
     await repository.close()
 
 

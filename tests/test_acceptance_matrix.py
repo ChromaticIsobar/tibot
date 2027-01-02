@@ -213,6 +213,8 @@ async def test_alliance_constrained_matrix_completes_and_maps_unique_choices(
     completed = await service.confirm_start(game, game.created_by)
     assert completed.status is GameStatus.COMPLETE
     assert completed.setup is not None and completed.setup.speaker_seed is not None
+    assert completed.setup.speaker_player_id is None
+    assert completed.setup.speaker_seat in {player.seat for player in completed.players}
     await repository.close()
 
 
