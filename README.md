@@ -111,6 +111,12 @@ uv sync --locked --no-dev
 sudo systemctl restart tibot
 ```
 
+For a repeatable application update from `main`, run the repository helper:
+
+```bash
+./scripts/update-vm.sh
+```
+
 Useful service operations:
 
 ```bash
